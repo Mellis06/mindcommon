@@ -134,3 +134,16 @@ ALLOW_LOCAL_ROLE_PROMOTION=true npm run promote:local-role -- admin@example.test
 \`\`\`
 
 Sign out and back in to refresh the role shown in the session. The role-promotion helper refuses to run when \`NODE_ENV=production\`.
+
+
+## Forgot-password recovery for local development
+
+If the only administrator has forgotten their password and cannot use the authenticated admin reset endpoint, use the local recovery helper from an interactive development Terminal:
+
+\`\`\`bash
+ALLOW_LOCAL_PASSWORD_RESET=true npm run reset:local-password -- "registered-email@example.com"
+\`\`\`
+
+The script connects to the database in \`MONGODB_URI\`, confirms the account email and an explicit \`RESET\` phrase, then prompts twice for a new password without echoing it to the terminal. It stores only a bcrypt hash, clears any forced-change flag, increments the session version to invalidate previous sessions, and leaves the account role unchanged.
+
+The command refuses to run when \`NODE_ENV=production\`, requires an explicit opt-in environment variable, and must be run directly in an interactive terminal. It does not expose a public HTTP endpoint. Verify the email address and database URI before running it. Never paste the password into a shell command or commit it to a file.
