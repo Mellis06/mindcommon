@@ -1,9 +1,9 @@
 const express = require("express");
 const AuditEvent = require("../models/AuditEvent");
-const { requireAuth } = require("../middleware/auth");
+const { requireAuth, requirePasswordUpdated } = require("../middleware/auth");
 
 const router = express.Router();
-router.use(requireAuth);
+router.use(requireAuth, requirePasswordUpdated);
 
 router.get("/me", async (req, res, next) => {
   try {
