@@ -82,3 +82,24 @@ The source code is released under the MIT License. See [LICENSE](LICENSE).
 ## Contact and collaboration
 
 MINDCOMMON is being developed as an independent public-interest project. Any proposed institutional host, community partner, or pilot site remains subject to direct discussion and written agreement. No organisation should be understood as endorsing this repository unless it has explicitly said so.
+
+
+## Admin account management (v0.4)
+
+Accounts are visible only to users with the \`admin\` role. To enable the local admin screen for a trusted development account, first register that account, then run the local-only role helper against the development database:
+
+\`\`\`bash
+ALLOW_LOCAL_ROLE_PROMOTION=true npm run promote:local-role -- admin@example.test admin
+\`\`\`
+
+Sign out and sign back in. The **User management** navigation item will then appear. The admin screen supports paginated account listing and name/email search. Password hashes and passwords are never included in the user-list response.
+
+An administrator may reset a member or reviewer account. The API invalidates that account's existing sessions, generates a random temporary password, and shows it once to the administrator. The target account must set a new password at the next sign-in. The administrator must deliver the temporary password using a verified private channel. It is not emailed automatically.
+
+For safety, the admin UI does not allow an administrator to reset their own password or another administrator's password. Use a separately verified recovery procedure for admin account recovery.
+
+The local helper and admin role are for controlled development only. Do not promote accounts or issue temporary passwords on an internet-accessible demo deployment.
+
+## Authentication throttling
+
+Registration and login use separate rate-limit counters. Successful requests do not consume the failed-attempt allowance. The defaults are 50 unsuccessful attempts per route per 15 minutes in development and 10 per route per 15 minutes in production. Configure \`AUTH_RATE_LIMIT_MAX\` and \`AUTH_RATE_LIMIT_WINDOW_MS\` in \`.env\` for a local test environment; restart the API after changing them.
