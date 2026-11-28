@@ -7,6 +7,7 @@ const authRoutes = require("./routes/auth");
 const consentRoutes = require("./routes/consents");
 const accessRequestRoutes = require("./routes/accessRequests");
 const auditRoutes = require("./routes/audit");
+const adminRoutes = require("./routes/admin");
 const { getJwtSecret } = require("./middleware/auth");
 
 function createApp() {
@@ -51,19 +52,25 @@ function createApp() {
     res.json({ status: "ok", service: "mindcommon-api", mode: "prototype" });
   });
 
-  const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 10,
+  // Keep registration and login counters separate. Successful attempts do not consume the limit.
+  const defaultAuthLimit = process.env.NODE_ENV === "production" ? 10 : 50;
+  const authLimit = Math.max(5, Math.min(200, Number(process.env.AUTH_RATE_LIMIT_MAX || defaultAuthLimit)));
+  const authWindowMs = Math.max(60 * 1000, Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS || 15 * 60 * 1000));
+  const makeAuthLimiter = () => rateLimit({
+    windowMs: authWindowMs,
+    limit: authLimit,
     standardHeaders: "draft-8",
     legacyHeaders: false,
-    message: { error: "RATE_LIMITED", message: "Too many authentication attempts. Try again later." }
+    skipSuccessfulRequests: true,
+    message: { error: "RATE_LIMITED", message: "Too many unsuccessful authentication attempts. Wait for the limit window to reset or contact an administrator." }
   });
-  app.post("/api/auth/register", authLimiter);
-  app.post("/api/auth/login", authLimiter);
+  app.post("/api/auth/register", makeAuthLimiter());
+  app.post("/api/auth/login", makeAuthLimiter());
   app.use("/api/auth", authRoutes);
   app.use("/api/consents", consentRoutes);
   app.use("/api/access-requests", accessRequestRoutes);
   app.use("/api/audit-events", auditRoutes);
+  app.use("/api/admin", adminRoutes);
 
   app.use((req, res) => {
     res.status(404).json({ error: "NOT_FOUND", message: "API route not found." });
