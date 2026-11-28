@@ -592,8 +592,18 @@
 
     const nav = event.target.closest("[data-view]");
     if (nav && state.user) {
-      state.view = nav.dataset.view;
-      render();
+      if (nav.dataset.view === "users" && state.user.role === "admin") {
+        try {
+          state.view = "users";
+          await loadAdminUsers(1);
+          render();
+        } catch (error) {
+          handleApiError(error);
+        }
+      } else {
+        state.view = nav.dataset.view;
+        render();
+      }
       return;
     }
 
@@ -610,7 +620,57 @@
       return;
     }
 
+    const resetButton = event.target.closest("[data-reset-user]");
+    if (resetButton && state.user?.role === "admin") {
+      await resetAccountPassword(resetButton.dataset.resetUser);
+      return;
+    }
+
+    const pageButton = event.target.closest("[data-users-page]");
+    if (pageButton && state.user?.role === "admin") {
+      try {
+        await loadAdminUsers(Number(pageButton.dataset.usersPage));
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
+    const clearReset = event.target.closest("[data-clear-reset]");
+    if (clearReset) {
+      state.resetCredential = null;
+      render();
+      return;
+    }
+
+    const copyReset = event.target.closest("[data-copy-reset]");
+    if (copyReset && state.resetCredential) {
+      try {
+        await navigator.clipboard.writeText(state.resetCredential.password);
+        flash("Temporary password copied. Deliver it to the user privately.");
+      } catch (error) {
+        const field = $("#temporary-password");
+        if (field) {
+          field.focus();
+          field.select();
+        }
+        flash("Select the temporary password field and copy it manually.", "error");
+      }
+      return;
+    }
+
     const action = event.target.closest("[data-action]");
+    if (action && action.dataset.action === "refresh-users" && state.user?.role === "admin") {
+      try {
+        await loadAdminUsers(state.adminPagination.page);
+        render();
+        flash("Registered accounts refreshed.");
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
     if (action && action.dataset.action === "refresh") await refreshData();
   });
 
@@ -621,7 +681,16 @@
 
     if (form.id === "auth-form") await submitAuth(form);
     else if (form.id === "request-form") await submitRequest(form);
-    else if (form.matches("[data-review-id]")) await submitReview(form, event.submitter);
+    else if (form.id === "password-change-form") await submitPasswordChange(form);
+    else if (form.id === "users-search-form" && state.user?.role === "admin") {
+      state.adminSearch = String(new FormData(form).get("q") || "").trim();
+      try {
+        await loadAdminUsers(1);
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+    } else if (form.matches("[data-review-id]")) await submitReview(form, event.submitter);
   });
 
   $("#signout-button").addEventListener("click", signOut);
