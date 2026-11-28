@@ -103,3 +103,14 @@ The local helper and admin role are for controlled development only. Do not prom
 ## Authentication throttling
 
 Registration and login use separate rate-limit counters. Successful requests do not consume the failed-attempt allowance. The defaults are 50 unsuccessful attempts per route per 15 minutes in development and 10 per route per 15 minutes in production. Configure \`AUTH_RATE_LIMIT_MAX\` and \`AUTH_RATE_LIMIT_WINDOW_MS\` in \`.env\` for a local test environment; restart the API after changing them.
+
+
+### Forgot the only local admin password?
+
+For a development database only, reset the account password interactively without putting the new password in shell history:
+
+\`\`\`bash
+ALLOW_LOCAL_PASSWORD_RESET=true npm run reset:local-password -- "registered-email@example.com"
+\`\`\`
+
+Confirm the account email and type \`RESET\`; enter the new password twice when prompted (the characters are hidden). This does not change the account role. It is disabled when \`NODE_ENV=production\`.
