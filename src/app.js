@@ -394,6 +394,8 @@
       state.consents = [];
       state.requests = [];
       state.events = [];
+      state.adminUsers = [];
+      state.resetCredential = null;
       state.authMode = "login";
       showAuth();
       flash(error.message, "error");
@@ -592,6 +594,7 @@
 
     const nav = event.target.closest("[data-view]");
     if (nav && state.user) {
+      if (nav.dataset.view !== "users") state.resetCredential = null;
       if (nav.dataset.view === "users" && state.user.role === "admin") {
         try {
           state.view = "users";
