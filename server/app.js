@@ -11,6 +11,7 @@ const adminRoutes = require("./routes/admin");
 const governanceRoutes = require("./routes/governance");
 const representationRoutes = require("./routes/representation");
 const communityPolicyRoutes = require("./routes/communityPolicies");
+const operationsRoutes = require("./routes/operations");
 const { getJwtSecret } = require("./middleware/auth");
 
 function createApp() {
@@ -77,6 +78,7 @@ function createApp() {
   app.use("/api/governance", governanceRoutes);
   app.use("/api/representation", representationRoutes);
   app.use("/api/community-policies", communityPolicyRoutes);
+  app.use("/api/operations", operationsRoutes);
 
   app.use((req, res) => {
     res.status(404).json({ error: "NOT_FOUND", message: "API route not found." });
