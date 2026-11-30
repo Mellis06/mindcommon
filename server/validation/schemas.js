@@ -61,6 +61,82 @@ const governanceModerationSchema = z.object({
   note: z.string().trim().min(20).max(600)
 }).strict();
 
+const membershipSchema = z.object({
+  communityName: z.string().trim().min(3).max(120),
+  participationType: z.enum([
+    "community-member",
+    "community-worker",
+    "community-organisation",
+    "civil-society",
+    "researcher",
+    "other"
+  ]),
+  reason: z.string().trim().min(20).max(500)
+}).strict();
+
+const membershipReviewSchema = z.object({
+  status: z.enum(["active", "rejected"]),
+  note: z.string().trim().min(20).max(600),
+  publicSummary: z.string().trim().min(20).max(500)
+}).strict();
+
+const nominationSchema = z.object({
+  membershipId: z.string().regex(/^[a-f\d]{24}$/i),
+  roleTitle: z.string().trim().min(3).max(120),
+  mandate: z.string().trim().min(30).max(1000),
+  selectionMethod: z.enum([
+    "community-defined",
+    "open-call",
+    "consensus",
+    "election",
+    "appointment",
+    "other"
+  ]),
+  selectionDescription: z.string().trim().min(20).max(600)
+}).strict();
+
+const nominationDecisionSchema = z.object({
+  status: z.enum(["appointed", "not-appointed"]),
+  note: z.string().trim().min(20).max(600),
+  publicSummary: z.string().trim().min(20).max(500)
+}).strict();
+
+const conflictDeclarationSchema = z.object({
+  hasConflict: z.boolean(),
+  category: z.enum(["financial", "professional", "organisational", "personal-relationship", "other"]).nullable().optional(),
+  description: z.string().trim().max(1000).default(""),
+  mitigationPlan: z.string().trim().max(800).default("")
+}).strict().superRefine((value, context) => {
+  if (value.hasConflict) {
+    if (!value.category) context.addIssue({ code: "custom", path: ["category"], message: "Choose the type of potential conflict." });
+    if (value.description.length < 20) context.addIssue({ code: "custom", path: ["description"], message: "Explain the potential conflict in at least 20 characters." });
+    if (value.mitigationPlan.length < 20) context.addIssue({ code: "custom", path: ["mitigationPlan"], message: "Describe a possible management approach in at least 20 characters." });
+  } else if (value.category || value.description || value.mitigationPlan) {
+    context.addIssue({ code: "custom", path: ["hasConflict"], message: "When declaring no known conflict, leave the conflict detail fields empty." });
+  }
+});
+
+const conflictReviewSchema = z.object({
+  status: z.enum(["cleared", "mitigation-agreed", "recusal-required"]),
+  note: z.string().trim().min(20).max(600)
+}).strict();
+
+const appealSchema = z.object({
+  grounds: z.enum(["procedural", "new-information", "conflict-of-interest", "representation", "other"]),
+  statement: z.string().trim().min(30).max(1500),
+  requestedOutcome: z.string().trim().min(20).max(500)
+}).strict();
+
+const appealReviewSchema = z.object({
+  status: z.enum(["upheld", "varied", "dismissed"]),
+  note: z.string().trim().min(20).max(800),
+  implementationNote: z.string().trim().min(20).max(800).optional()
+}).strict().superRefine((value, context) => {
+  if (value.status === "varied" && (!value.implementationNote || value.implementationNote.length < 20)) {
+    context.addIssue({ code: "custom", path: ["implementationNote"], message: "A varied outcome requires a follow-up implementation action." });
+  }
+});
+
 module.exports = {
   purposes,
   registerSchema,
@@ -71,5 +147,13 @@ module.exports = {
   reviewSchema,
   governanceProposalSchema,
   governanceResponseSchema,
-  governanceModerationSchema
+  governanceModerationSchema,
+  membershipSchema,
+  membershipReviewSchema,
+  nominationSchema,
+  nominationDecisionSchema,
+  conflictDeclarationSchema,
+  conflictReviewSchema,
+  appealSchema,
+  appealReviewSchema
 };
