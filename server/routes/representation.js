@@ -57,6 +57,7 @@ function publicDecision(decision, userId) {
     decidingRole: decision.decidedBy && decision.decidedBy.role ? decision.decidedBy.role : "moderator",
     appealOpen: Boolean(decision.appealOpen),
     decisionMethod: decision.decisionMethod || null,
+    policyVersion: Number(decision.policyVersion || 0),
     appealDeadline: decision.appealDeadline || null,
     canAppeal
   };
