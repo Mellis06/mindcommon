@@ -436,6 +436,8 @@
       if (!nominationByMembership.has(item.membershipId)) nominationByMembership.set(item.membershipId, item);
     });
     const membershipRows = state.memberships.map(membership => {
+      const communityPolicy = state.communityPolicies.find(item => item.communityKey === membership.communityKey);
+      const activeConfiguration = communityPolicy?.activeConfiguration || null;
       const mine = membership.user && membership.user.name ? " · " + escapeHtml(membership.user.name) : "";
       const review = membership.reviewNote
         ? '<p class="record-note">' + escapeHtml(membership.reviewNote) + '</p>'
@@ -445,6 +447,7 @@
           '<label>Decision</label><select name="status"><option value="active">Approve membership</option><option value="rejected">Reject membership</option></select>' +
           '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record the internal review rationale."></textarea>' +
           '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write a short reason suitable for the decision register. Do not include personal details."></textarea>' +
+          decisionMethodSelect(activeConfiguration) +
           '<button class="btn" type="submit">Record membership decision</button></form>'
         : (!moderator && ["pending", "active"].includes(membership.status)
           ? '<button class="btn secondary" type="button" data-leave-membership="' + escapeHtml(membership.id) + '">Leave community</button>'
@@ -452,24 +455,29 @@
       const nomination = membership.status === "active" && membership.isMine
         ? nominationByMembership.get(membership.id)
         : null;
-      const nominationForm = membership.status === "active" && (!nomination || ["not-appointed", "withdrawn", "resigned", "term-ended"].includes(nomination.status))
+      const nominationForm = membership.status === "active" && activeConfiguration?.representation?.selfNominationAllowed !== false && (!nomination || ["not-appointed", "withdrawn", "resigned", "term-ended"].includes(nomination.status))
         ? '<form class="nomination-form" data-nomination-membership="' + escapeHtml(membership.id) + '">' +
           '<strong>Self-nominate for a representative role</strong>' +
           '<label>Role title</label><input name="roleTitle" minlength="3" maxlength="120" required placeholder="e.g. Community data representative">' +
           '<label>Proposed mandate</label><textarea name="mandate" minlength="30" maxlength="1000" rows="3" required placeholder="Describe the responsibilities, scope and limits of the proposed role."></textarea>' +
           '<label>How did the community select or propose this process?</label><select name="selectionMethod" required>' +
-          '<option value="community-defined">Community-defined process</option><option value="open-call">Open call</option><option value="consensus">Consensus</option><option value="election">Election</option><option value="appointment">Appointment</option><option value="other">Other</option></select>' +
+          (activeConfiguration?.representation?.allowedSelectionMethods || ["community-defined", "open-call", "consensus", "election", "appointment", "other"]).map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(methodLabels[method] || method) + '</option>').join("") + '</select>' +
           '<label>Describe the process used or proposed</label><textarea name="selectionDescription" minlength="20" maxlength="600" rows="2" required placeholder="Explain who participated and how the process was agreed."></textarea>' +
           '<button class="btn" type="submit">Submit self-nomination</button></form>'
         : "";
 
+      const nominationPolicyNote = membership.status === "active" && activeConfiguration?.representation?.selfNominationAllowed === false
+        ? '<p class="field-hint">Self-nomination is not allowed under the active community policy.</p>'
+        : "";
       return '<article class="membership-card"><div class="record-head"><div><h3>' + escapeHtml(membership.communityName) + '</h3><small>' +
         escapeHtml(participationLabels[membership.participationType] || membership.participationType) + mine +
         ' · Requested ' + escapeHtml(formatDate(membership.createdAt)) + '</small></div>' + statusPill(membership.status) +
-        '</div><p class="record-description">' + escapeHtml(membership.reason) + '</p>' + review + actions + nominationForm + '</article>';
+        '</div><p class="record-description">' + escapeHtml(membership.reason) + '</p>' + review + actions + nominationPolicyNote + nominationForm + '</article>';
     }).join("");
 
     const nominationCards = state.nominations.map(nomination => {
+      const communityPolicy = state.communityPolicies.find(item => item.communityName.toLocaleLowerCase() === nomination.communityName.toLocaleLowerCase());
+      const activeConfiguration = communityPolicy?.activeConfiguration || null;
       const declaration = state.conflictDeclarations.find(item => item.nominationId === nomination.id);
       const conflictForm = nomination.isMine && nomination.status === "submitted" && (!declaration || declaration.reviewStatus === "pending")
         ? '<form class="conflict-declaration-form" data-conflict-nomination="' + escapeHtml(nomination.id) + '">' +
@@ -494,6 +502,7 @@
             ? '<option value="cleared">Cleared</option><option value="mitigation-agreed">Mitigation agreed</option><option value="recusal-required">Recusal required</option>'
             : '<option value="cleared">Cleared</option>') + '</select>' +
           '<label>Review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record how the declaration was assessed. This note is restricted to the candidate and authorised reviewers."></textarea>' +
+          decisionMethodSelect(activeConfiguration) +
           '<button class="btn secondary" type="submit">Review declaration</button></form>'
         : "";
 
@@ -505,6 +514,7 @@
           '<label>Representative decision</label><select name="status"><option value="appointed">Record appointment</option><option value="not-appointed">Do not appoint</option></select>' +
           '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record the reviewer rationale."></textarea>' +
           '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write the reason for the public decision register."></textarea>' +
+          decisionMethodSelect(activeConfiguration) +
           '<div class="term-date-fields"><div><label>Term start (optional)</label><input type="date" name="termStart"></div><div><label>Term end (optional)</label><input type="date" name="termEnd"></div></div>' +
           '<button class="btn" type="submit">Record representative decision</button></form>'
         : "";
@@ -737,11 +747,14 @@
     }).join("");
 
     const appealCards = state.governanceAppeals.map(appeal => {
+      const communityPolicy = state.communityPolicies.find(item => item.communityName.toLocaleLowerCase() === (appeal.communityName || "").toLocaleLowerCase());
+      const activeConfiguration = communityPolicy?.activeConfiguration || null;
       const reviewForm = ["reviewer", "admin"].includes(state.user.role) && appeal.status === "submitted"
         ? '<form class="appeal-review-form" data-appeal-review="' + escapeHtml(appeal.id) + '">' +
           '<label>Appeal outcome</label><select name="status"><option value="upheld">Original decision upheld</option><option value="varied">Decision varied</option><option value="dismissed">Appeal dismissed</option></select>' +
           '<label>Review reason</label><textarea name="note" rows="2" minlength="20" maxlength="800" required placeholder="Explain the appeal outcome."></textarea>' +
           '<label>Implementation action (required if varied)</label><textarea name="implementationNote" rows="2" maxlength="800" placeholder="Describe the follow-up action if the original decision is varied."></textarea>' +
+          decisionMethodSelect(activeConfiguration) +
           '<button class="btn" type="submit">Record appeal outcome</button></form>'
         : "";
       return '<article class="appeal-card"><div class="record-head"><div><span class="eyebrow">' +
