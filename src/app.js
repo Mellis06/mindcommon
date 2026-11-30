@@ -2020,7 +2020,11 @@
       state.researchReport = null;
       return;
     }
-    const result = await api("/research/report/" + encodeURIComponent(key));
+    const canViewReport = state.user?.role === "admin" ||
+      state.memberships.some(item => item.communityKey === key && item.status === "active");
+    const result = canViewReport
+      ? await api("/research/report/" + encodeURIComponent(key))
+      : { report: null };
     state.researchReport = result.report || null;
   }
 
