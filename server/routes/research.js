@@ -102,7 +102,9 @@ function publicProposal(proposal, viewer, populated, viewerHasCommunityMembershi
     ethicsReview: {
       status: doc.ethicsReview.status,
       bodyName: doc.ethicsReview.bodyName || "",
-      evidenceReference: doc.ethicsReview.evidenceReference || "",
+      evidenceReference: (moderator || applicantId === viewer._id.toString())
+        ? (doc.ethicsReview.evidenceReference || "")
+        : "",
       determinationSummary: doc.ethicsReview.determinationSummary || "",
       recordedAt: doc.ethicsReview.recordedAt || null,
       recordedByName: ethicsReviewer && ethicsReviewer.name ? ethicsReviewer.name : null
@@ -1113,7 +1115,7 @@ router.get("/report/:communityKey", async (req, res, next) => {
     const now = new Date();
     const grantCounts = { active: 0, suspended: 0, revoked: 0, expired: 0 };
     for (const grant of grants) if (Object.prototype.hasOwnProperty.call(grantCounts, grant.status)) grantCounts[grant.status] += 1;
-    const proposalCounts = { submitted: 0, "community-approved": 0, "ethics-cleared": 0, "access-approved": 0, active: 0, rejected: 0, withdrawn: 0, suspended: 0, expired: 0 };
+    const proposalCounts = { submitted: 0, "community-approved": 0, "ethics-cleared": 0, "access-approved": 0, active: 0, rejected: 0, withdrawn: 0, suspended: 0, revoked: 0, expired: 0 };
     for (const proposal of proposals) if (Object.prototype.hasOwnProperty.call(proposalCounts, proposal.status)) proposalCounts[proposal.status] += 1;
     const reportCounts = { submitted: 0, accepted: 0, "follow-up-required": 0, incidentReports: 0 };
     for (const report of reports) {
