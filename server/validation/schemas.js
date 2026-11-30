@@ -194,7 +194,14 @@ const communityPolicyConfigurationSchema = z.object({
     if (!value.enabled && value.windowDays !== null) {
       context.addIssue({ code: "custom", path: ["windowDays"], message: "A disabled appeal process cannot have an appeal deadline." });
     }
-  })
+  }),
+  operations: z.object({
+    agendaRequired: z.boolean(),
+    minutesRequired: z.boolean(),
+    attendanceRecordRequired: z.boolean(),
+    resolutionsRequireAgendaItem: z.boolean(),
+    minimumMeetingNoticeHours: z.number().int().min(0).max(720).nullable()
+  }).strict()
 }).strict();
 
 const communityPolicyProposalSchema = z.object({
