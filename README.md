@@ -114,3 +114,16 @@ ALLOW_LOCAL_PASSWORD_RESET=true npm run reset:local-password -- "registered-emai
 \`\`\`
 
 Confirm the account email and type \`RESET\`; enter the new password twice when prompted (the characters are hidden). This does not change the account role. It is disabled when \`NODE_ENV=production\`.
+
+
+## Community governance workflows (v0.5)
+
+The Community governance workspace now supports:
+- Member-created proposals about data use, consent, representation, benefit-sharing, transparency, and safeguarding.
+- Structured feedback: support, concern, question, or suggestion.
+- One current, revisable response per account for each open proposal.
+- Aggregate response summaries for all signed-in members.
+- Reviewer/admin-only inspection of individual comments without contributor name or email.
+- Reviewer/admin close and reopen actions with a written moderation reason and a visible moderation history.
+
+These responses are deliberative contributions, **not votes**. Counts must not be interpreted as community-wide agreement, consent, ethics approval, or authorisation to use data. Proposals and comments are visible to signed-in accounts; do not include personal, identifying, patient, or mental-health information. The project still requires real community co-design to define representation, appeals, moderation standards, and benefit-sharing rules.
