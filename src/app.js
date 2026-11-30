@@ -1750,6 +1750,7 @@
     policies: { title: "Governance policies", render: viewPolicies },
     decisions: { title: "Decision register & appeals", render: viewDecisions },
     operations: { title: "Meetings & operations", render: viewOperations },
+    research: { title: "Research & data use", render: viewResearch },
     users: { title: "User management", render: viewUsers },
     "change-password": { title: "Change password", render: viewChangePassword }
   };
@@ -2673,6 +2674,16 @@
 
 
   document.addEventListener("change", async event => {
+    const researchCommunity = event.target.closest('select[data-research-community]');
+    if (researchCommunity) {
+      try {
+        await loadResearchContext(researchCommunity.value);
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
     const operationsCommunity = event.target.closest('select[data-operations-community]');
     if (operationsCommunity) {
       try {
@@ -2726,6 +2737,14 @@
           try {
             const key = defaultOperationsCommunityKey();
             if (key) await loadOperationsContext(key);
+          } catch (error) {
+            handleApiError(error);
+          }
+        }
+        if (nav.dataset.view === "research") {
+          try {
+            const key = defaultResearchCommunityKey();
+            if (key) await loadResearchContext(key);
           } catch (error) {
             handleApiError(error);
           }
@@ -2806,6 +2825,29 @@
       return;
     }
 
+    const loadResearchFeedbackButton = event.target.closest("[data-load-research-feedback]");
+    if (loadResearchFeedbackButton) {
+      try {
+        await loadResearchFeedback(loadResearchFeedbackButton.dataset.loadResearchFeedback);
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
+    const withdrawResearchButton = event.target.closest("[data-withdraw-research-consent]");
+    if (withdrawResearchButton) {
+      await withdrawResearchConsent(withdrawResearchButton.dataset.withdrawResearchConsent);
+      return;
+    }
+
+    const revokeResearchButton = event.target.closest("[data-revoke-research-access]");
+    if (revokeResearchButton) {
+      await revokeResearchAccess(revokeResearchButton.dataset.revokeResearchAccess);
+      return;
+    }
+
     const loadAttendance = event.target.closest("[data-load-attendance]");
     if (loadAttendance) {
       try {
@@ -2818,6 +2860,10 @@
     }
 
     const action = event.target.closest("[data-action]");
+    if (action && action.dataset.action === "refresh-research") {
+      await refreshResearch("Research and data-use workspace refreshed.");
+      return;
+    }
     if (action && action.dataset.action === "refresh-operations") {
       await refreshOperations("Meetings and operations refreshed.");
       return;
@@ -2857,6 +2903,15 @@
     else if (form.matches("[data-meeting-resolution]")) await submitOperationsResolution(form);
     else if (form.matches("[data-create-action]")) await createOperationsAction(form);
     else if (form.matches("[data-update-action]")) await updateOperationsAction(form);
+    else if (form.id === "research-protocol-form") await submitResearchProtocol(form);
+    else if (form.matches("[data-research-feedback]")) await submitResearchFeedback(form);
+    else if (form.matches("[data-research-consent]")) await submitResearchConsent(form);
+    else if (form.matches("[data-research-protocol-review]")) await submitResearchProtocolReview(form);
+    else if (form.matches("[data-research-protocol-status]")) await updateResearchProtocolStatus(form);
+    else if (form.matches("[data-research-access]")) await submitResearchAccessRequest(form);
+    else if (form.matches("[data-research-access-review]")) await submitResearchAccessReview(form);
+    else if (form.matches("[data-research-usage]")) await submitResearchUsage(form);
+    else if (form.matches("[data-research-benefit]")) await updateResearchBenefit(form);
     else if (form.id === "membership-form") await submitMembership(form);
     else if (form.matches("[data-membership-review]")) await reviewMembership(form);
     else if (form.matches("[data-nomination-membership]")) await submitNomination(form);
