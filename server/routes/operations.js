@@ -4,7 +4,6 @@ const GovernanceMeeting = require("../models/GovernanceMeeting");
 const GovernanceAttendance = require("../models/GovernanceAttendance");
 const GovernanceResolution = require("../models/GovernanceResolution");
 const GovernanceActionItem = require("../models/GovernanceActionItem");
-const User = require("../models/User");
 const { requireAuth, requirePasswordUpdated, requireRole } = require("../middleware/auth");
 const { validateBody } = require("../middleware/validate");
 const {
@@ -396,8 +395,8 @@ router.get("/meetings/:id/attendance", async (req, res, next) => {
       counts: tallyAttendance(allRecords),
       attendanceFinalizedAt: meeting.attendanceFinalizedAt || null,
       records: isModerator(req.user) ? records.map((record) => ({
-        userId: record.userId._id.toString(),
-        name: record.userId.name || "Community member",
+        userId: record.userId && record.userId._id ? record.userId._id.toString() : "",
+        name: record.userId && record.userId.name ? record.userId.name : "Former community member",
         status: record.status,
         recordedAt: record.recordedAt
       })) : records.map((record) => ({
@@ -851,9 +850,18 @@ router.get("/reports/:communityKey", async (req, res, next) => {
     }
 
     const now = new Date();
+    const ownerIds = actions.map((action) => action.ownerUserId).filter(Boolean);
+    const activeOwnerIds = new Set((await CommunityMembership.find({
+      communityKey,
+      status: "active",
+      userId: { $in: ownerIds }
+    }).distinct("userId")).map((id) => id.toString()));
+
     for (const action of actions) {
       if (!action.ownerUserId) {
         addFinding("ACTION_OWNER_MISSING", "warning", "An action item has no assigned owner.", "action", action._id);
+      } else if (!activeOwnerIds.has(action.ownerUserId.toString()) && !["completed", "cancelled"].includes(action.status)) {
+        addFinding("ACTION_OWNER_INACTIVE", "warning", "An open action is assigned to an account without active membership in this community.", "action", action._id);
       }
       if (!action.dueAt) {
         addFinding("ACTION_DUE_DATE_MISSING", "warning", "An action item has no due date.", "action", action._id);
@@ -883,9 +891,7 @@ router.get("/reports/:communityKey", async (req, res, next) => {
         },
         resolutionCounts: resolutionOutcomes,
         actionCounts: actionStatuses,
-        overdueActions: actionStatuses.open + actionStatuses["in-progress"] + actionStatuses.blocked > 0
-          ? findings.filter((finding) => finding.code === "ACTION_OVERDUE").length
-          : 0,
+        overdueActions: findings.filter((finding) => finding.code === "ACTION_OVERDUE").length,
         compliance: {
           status: findings.length ? "review-needed" : "no-findings",
           findings
