@@ -690,6 +690,14 @@
         operations.resolutionsRequireAgendaItem ? "resolutions linked to agenda" : "agenda link optional",
         operations.minimumMeetingNoticeHours === null ? "no minimum notice" : operations.minimumMeetingNoticeHours + "h minimum notice"
       ].join(" · ");
+      const researchSettings = {
+        maximumGrantDays: 90,
+        usageReportIntervalDays: 30,
+        ...(configuration.research || {})
+      };
+      const researchText = "Independent community and ethics review · Benefit plan required · Synthetic-only scope · " +
+        researchSettings.maximumGrantDays + " day maximum grant · Usage report every " +
+        researchSettings.usageReportIntervalDays + " days";
       return '<dl class="policy-facts">' +
         '<div><dt>Membership</dt><dd>' + escapeHtml(membershipMode) + '</dd></div>' +
         '<div><dt>Eligible participation types</dt><dd>' + escapeHtml(types) + '</dd></div>' +
@@ -698,6 +706,7 @@
         '<div><dt>Decision methods</dt><dd>' + escapeHtml(decisions) + '</dd></div>' +
         '<div><dt>Appeals</dt><dd>' + escapeHtml(appeal) + '</dd></div>' +
         '<div><dt>Meeting operations</dt><dd>' + escapeHtml(operationsText) + '</dd></div>' +
+        '<div><dt>Research and data access</dt><dd>' + escapeHtml(researchText) + '</dd></div>' +
         '</dl><p class="policy-eligibility">' + escapeHtml(configuration.membership.eligibilityStatement) + '</p>' +
         '<p class="field-hint">' + escapeHtml(configuration.decisionMaking.processDescription) + '</p>' +
         '<p class="policy-safeguard">Mandatory safeguards: conflict-of-interest declaration and independent review remain enabled.</p>';
@@ -794,7 +803,10 @@
         '<div class="span-2"><label class="policy-check"><input type="checkbox" name="attendanceRecordRequired"' + (initial.operations.attendanceRecordRequired ? " checked" : "") + '> Require a finalised attendance register before completing a meeting</label></div>' +
         '<div class="span-2"><label class="policy-check"><input type="checkbox" name="resolutionsRequireAgendaItem"' + (initial.operations.resolutionsRequireAgendaItem ? " checked" : "") + '> Require each resolution to refer to a published agenda item</label></div>' +
         '<div><label for="policy-meeting-notice">Minimum meeting notice (hours)</label><input id="policy-meeting-notice" type="number" name="minimumMeetingNoticeHours" min="0" max="720" value="' + (initial.operations.minimumMeetingNoticeHours ?? "") + '" placeholder="24"></div>' +
-        '<div class="span-2"><div class="policy-safeguard"><strong>Mandatory safeguards</strong><p>Conflict-of-interest declarations and independent review remain required. These protections cannot be disabled in this prototype.</p></div></div>' +
+        '<div class="span-2"><h3>Research and data access rules</h3><p class="field-hint">These limits apply to governance approvals for the synthetic demonstration environment only.</p></div>' +
+        '<div><label for="policy-max-grant-days">Maximum grant duration (days)</label><input id="policy-max-grant-days" type="number" name="maximumGrantDays" min="1" max="90" value="' + (initial.research.maximumGrantDays ?? 90) + '" required></div>' +
+        '<div><label for="policy-report-interval">Usage reporting interval (days)</label><input id="policy-report-interval" type="number" name="usageReportIntervalDays" min="7" max="90" value="' + (initial.research.usageReportIntervalDays ?? 30) + '" required></div>' +
+        '<div class="span-2"><div class="policy-safeguard"><strong>Non-disableable research safeguards</strong><p>Community review, external ethics evidence or an evidence-backed determination that ethics review is not required, an explicit benefit plan, independent decision-makers, and individual consent before any future real-data use are mandatory. This prototype grants synthetic-demo scope only.</p></div></div>' +
         '<div class="span-2"><label for="policy-rationale">Why is this policy being proposed or changed?</label><textarea id="policy-rationale" name="rationale" rows="3" minlength="30" maxlength="1200" required placeholder="Describe the community need and how the proposed rules were developed."></textarea></div>' +
         '<div class="span-2 form-footer"><p class="field-hint">Submitting creates a pending version. A different authorised reviewer must record the community adoption method and public summary before it becomes active.</p><button class="btn" type="submit">Submit policy proposal</button></div>' +
         '</form></section>'
@@ -1410,6 +1422,15 @@
         attendanceRecordRequired: true,
         resolutionsRequireAgendaItem: true,
         minimumMeetingNoticeHours: 24
+      },
+      research: {
+        communityReviewRequired: true,
+        ethicsEvidenceRequired: true,
+        benefitPlanRequired: true,
+        independentReviewRequired: true,
+        participantConsentRequiredForFutureRealData: true,
+        maximumGrantDays: 90,
+        usageReportIntervalDays: 30
       }
     };
   }
@@ -1419,7 +1440,8 @@
     const config = {
       ...defaults,
       ...(configuration || {}),
-      operations: { ...defaults.operations, ...((configuration && configuration.operations) || {}) }
+      operations: { ...defaults.operations, ...((configuration && configuration.operations) || {}) },
+      research: { ...defaults.research, ...((configuration && configuration.research) || {}) }
     };
     const setValue = (name, value) => {
       const field = form.elements.namedItem(name);
@@ -1453,6 +1475,8 @@
     setChecked("attendanceRecordRequired", config.operations.attendanceRecordRequired);
     setChecked("resolutionsRequireAgendaItem", config.operations.resolutionsRequireAgendaItem);
     setValue("minimumMeetingNoticeHours", config.operations.minimumMeetingNoticeHours);
+    setValue("maximumGrantDays", config.research.maximumGrantDays);
+    setValue("usageReportIntervalDays", config.research.usageReportIntervalDays);
   }
 
   function defaultOperationsCommunityKey() {
@@ -1913,6 +1937,15 @@
         attendanceRecordRequired: values.get("attendanceRecordRequired") === "on",
         resolutionsRequireAgendaItem: values.get("resolutionsRequireAgendaItem") === "on",
         minimumMeetingNoticeHours: readNumber("minimumMeetingNoticeHours")
+      },
+      research: {
+        communityReviewRequired: true,
+        ethicsEvidenceRequired: true,
+        benefitPlanRequired: true,
+        independentReviewRequired: true,
+        participantConsentRequiredForFutureRealData: true,
+        maximumGrantDays: readNumber("maximumGrantDays"),
+        usageReportIntervalDays: readNumber("usageReportIntervalDays")
       }
     };
     const body = {
