@@ -56,3 +56,20 @@ The local helper refuses to run when \`NODE_ENV=production\`. It must not be use
 - A successful approval is a workflow record only and does not grant technical access to a dataset.
 - There is no password reset, email verification, MFA, refresh/session revocation, or dedicated CSRF token mechanism yet.
 - The browser still requires accessibility testing and security review.
+
+
+## Research and data use (v0.9)
+
+The Research & Data Use workspace is available to signed-in users with active community membership. It supports:
+
+- protocol submissions with purpose, research questions, methods, synthetic categories, retention and output plans;
+- applicant-reported ethics positions and community benefit commitments;
+- community feedback and independent reviewer decisions;
+- protocol-specific opt-in and withdrawal;
+- time-limited access requests, reviewer decisions and revocation;
+- applicant-declared synthetic-only usage records;
+- owner-reported benefit-sharing progress and community research reports.
+
+The workspace loads protocol, access request and usage summaries from \`/api/research\`. It uses the selected community key to load the community report and filters community-scoped cards in the browser.
+
+The interface does not provide a research data download or record-viewing action. All public summaries and progress notes must avoid personal or mental-health case details. Reported ethics status and benefit delivery are not independently verified.

@@ -207,6 +207,19 @@ const communityPolicyConfigurationSchema = z.object({
     attendanceRecordRequired: true,
     resolutionsRequireAgendaItem: true,
     minimumMeetingNoticeHours: 24
+  }),
+  research: z.object({
+    communityReviewRequired: z.literal(true),
+    benefitSharingRequired: z.boolean(),
+    ethicsReferenceRequired: z.boolean(),
+    maximumAccessDurationDays: z.number().int().min(1).max(365),
+    minimumProtocolReviewDays: z.number().int().min(0).max(90)
+  }).strict().default({
+    communityReviewRequired: true,
+    benefitSharingRequired: true,
+    ethicsReferenceRequired: true,
+    maximumAccessDurationDays: 90,
+    minimumProtocolReviewDays: 0
   })
 }).strict();
 
@@ -309,6 +322,111 @@ const actionItemUpdateSchema = z.object({
   note: z.string().trim().min(20).max(800)
 }).strict();
 
+
+
+const researchDataCategories = [
+  "synthetic-demographic",
+  "synthetic-programme-activity",
+  "synthetic-consent-metadata",
+  "synthetic-governance-metadata"
+];
+const researchPurposeTypes = ["research", "ai"];
+const benefitCategories = [
+  "community-report",
+  "capacity-building",
+  "training",
+  "open-resource",
+  "community-feedback",
+  "funding",
+  "other"
+];
+
+const uniqueDataCategoriesSchema = z.array(z.enum(researchDataCategories)).min(1).max(4)
+  .refine((items) => new Set(items).size === items.length, "Choose each data category only once.");
+
+const benefitCommitmentSchema = z.object({
+  category: z.enum(benefitCategories),
+  description: z.string().trim().min(20).max(800),
+  dueAt: isoDateTimeSchema
+}).strict();
+
+const researchProtocolSchema = z.object({
+  communityName: z.string().trim().min(3).max(120),
+  organisation: z.string().trim().min(2).max(160),
+  title: z.string().trim().min(10).max(180),
+  publicSummary: z.string().trim().min(40).max(1600),
+  researchQuestions: z.string().trim().min(30).max(1600),
+  methodsSummary: z.string().trim().min(40).max(1800),
+  purpose: z.enum(researchPurposeTypes),
+  dataCategories: uniqueDataCategoriesSchema,
+  retentionDays: z.number().int().min(1).max(365),
+  outputPlan: z.string().trim().min(30).max(1200),
+  ethicsPosition: z.enum(["approval-reported", "not-required-reported", "pending", "not-assessed"]),
+  ethicsReference: z.string().trim().max(300).default(""),
+  benefitCommitments: z.array(benefitCommitmentSchema).max(10).default([])
+}).strict();
+
+const researchProtocolReviewSchema = z.object({
+  status: z.enum(["approved", "rejected"]),
+  reviewNote: z.string().trim().min(20).max(1000),
+  publicReviewSummary: z.string().trim().min(30).max(1000),
+  decisionMethod: z.enum(decisionMethods)
+}).strict();
+
+const researchConsentSchema = z.object({
+  status: z.enum(["granted", "withdrawn"]),
+  dataCategories: z.array(z.enum(researchDataCategories)).max(4),
+  noticeVersion: z.string().trim().min(1).max(40),
+  affirmativeChoice: z.boolean()
+}).strict().superRefine((value, context) => {
+  if (value.status === "granted") {
+    if (!value.affirmativeChoice) {
+      context.addIssue({ code: "custom", path: ["affirmativeChoice"], message: "A grant requires an affirmative participant choice." });
+    }
+    if (value.dataCategories.length === 0) {
+      context.addIssue({ code: "custom", path: ["dataCategories"], message: "Select at least one data category for consent." });
+    }
+  } else if (value.affirmativeChoice || value.dataCategories.length !== 0) {
+    context.addIssue({ code: "custom", path: ["status"], message: "Withdrawal records must set affirmativeChoice to false and leave dataCategories empty." });
+  }
+});
+
+const researchAccessRequestSchema = z.object({
+  requestedCategories: uniqueDataCategoriesSchema,
+  requestedDurationDays: z.number().int().min(1).max(365),
+  rationale: z.string().trim().min(30).max(1200),
+  publicSummary: z.string().trim().min(30).max(1000)
+}).strict();
+
+const researchAccessReviewSchema = z.object({
+  status: z.enum(["approved", "rejected"]),
+  reviewNote: z.string().trim().min(20).max(1000),
+  publicReviewSummary: z.string().trim().min(30).max(1000),
+  decisionMethod: z.enum(decisionMethods)
+}).strict();
+
+const researchRevokeSchema = z.object({
+  note: z.string().trim().min(20).max(800)
+}).strict();
+
+const researchUsageSchema = z.object({
+  operationType: z.enum(["aggregate-analysis", "descriptive-statistics", "quality-check", "ai-evaluation", "report-generation", "other"]),
+  activityDescription: z.string().trim().min(20).max(800),
+  publicSummary: z.string().trim().min(20).max(800),
+  attestedSyntheticOnly: z.literal(true)
+}).strict();
+
+
+const researchProtocolFeedbackSchema = z.object({
+  stance: z.enum(["support", "concern", "question", "suggestion"]),
+  comment: z.string().trim().min(10).max(800)
+}).strict();
+
+const researchBenefitUpdateSchema = z.object({
+  status: z.enum(["planned", "in-progress", "blocked", "reported-delivered"]),
+  note: z.string().trim().min(20).max(800)
+}).strict();
+
 module.exports = {
   purposes,
   registerSchema,
@@ -343,5 +461,16 @@ module.exports = {
   meetingMinutesSchema,
   resolutionCreateSchema,
   actionItemCreateSchema,
-  actionItemUpdateSchema
+  actionItemUpdateSchema,
+  researchDataCategories,
+  benefitCategories,
+  researchProtocolSchema,
+  researchProtocolReviewSchema,
+  researchConsentSchema,
+  researchAccessRequestSchema,
+  researchAccessReviewSchema,
+  researchRevokeSchema,
+  researchUsageSchema,
+  researchBenefitUpdateSchema,
+  researchProtocolFeedbackSchema
 };

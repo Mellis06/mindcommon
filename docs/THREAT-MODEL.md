@@ -37,3 +37,19 @@ The static demonstration has no identity verification, access control, server-si
 - Commission independent application and infrastructure security testing.
 - Verify backups, recovery, key management, access review, and retention/deletion procedures.
 - Test with synthetic data before considering any controlled pilot.
+
+
+## Research-specific threat considerations (v0.9)
+
+| Threat | Potential impact | Controls in this prototype | Remaining work |
+| --- | --- | --- | --- |
+| Research purpose drifts after approval | Use outside the community-reviewed purpose | Protocol purpose and synthetic categories stored; access request bound to approved protocol version | Change-control/amendment workflow and external enforcement |
+| Consent is withdrawn after access approval | Continued processing despite withdrawal | Latest consent rechecked before each usage declaration | Enforce revocation at every data-processing system; handle derived outputs |
+| Access authorisation remains active too long | Unbounded or stale access | Expiry capped by policy and protocol retention; revocation record | Automated expiry job and integration with real data access controls |
+| Research applicant reviews their own request | Conflict of interest | Self-review checks; reviewer must be an active community member | Conflict declarations and independent review at protocol/access level |
+| Ethics reference is fabricated or misunderstood | False assurance of ethics approval | Clearly labelled applicant-reported ethics status/reference | Document verification by an appropriate independent process |
+| Benefit delivery is overstated | Community is told a benefit was delivered when it was not | Updates identified as owner-reported; no verification claim | Community evidence/acceptance workflow and independent checks |
+| Public summaries disclose personal information | Exposure of sensitive details | Public summaries separated from internal notes; UI warnings | Automated detection, moderation, reporting and a response process |
+| Usage declaration misrepresents activity | False evidence of synthetic-only work | Explicit synthetic-only attestation; no data retrieval endpoint | Monitoring and independent inspection of future execution environments |
+
+The v0.9 module does not implement a data-processing engine or provide research data downloads. Controls in this table apply to workflow records only; they do not protect a separate data store until one is designed and independently assessed.

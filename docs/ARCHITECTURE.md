@@ -156,3 +156,45 @@ Meeting agendas, published minutes, resolutions, and progress notes are visible 
 ### Limits of the compliance report
 
 The report checks workflow records against configured meeting and decision rules. It does not establish quorum, verify attendance identity, authenticate elections or consensus, validate the legitimacy of a representative, certify legal compliance, or replace ethics review. Reports are limited to the first 200 meetings, 300 resolutions, and 500 action items for a community.
+
+
+## Community research governance and data-use controls (v0.9)
+
+The research module separates five record classes:
+
+1. **Research protocol:** purpose, methods, permitted synthetic categories, retention limit, output plan, applicant-reported ethics position, community policy version and benefit commitments.
+2. **Protocol feedback:** one current stance/comment per active member while a protocol is pending. Aggregate counts are community-visible; individual comments are restricted to reviewers/admins.
+3. **Participant consent:** append-only grant/withdrawal history for one protocol version and one account. Consent applies only to selected categories within the approved protocol.
+4. **Research access request:** purpose-, category-, protocol-version- and time-bound synthetic-demo authorisation record with review, consent-count snapshot, expiry and revocation.
+5. **Usage declaration:** applicant-reported description of a declared synthetic-only operation, current consent count and public summary. It records a declaration only; it does not execute the operation.
+
+### Approval chain
+
+A protocol owner submits a research protocol. Active community members can respond. A separate reviewer/admin who is also an active member of the affected community, and is not the proposer, records an approval or rejection. The system writes the decision to the shared governance decision register and audit trail.
+
+After protocol approval, community members may grant or withdraw protocol-specific consent. The protocol owner can then request a bounded synthetic-demo authorisation. An independent community reviewer checks the approved protocol, policy version, access duration and current category-specific consents. A successful request creates an approval record with an expiry, not a token or data-release mechanism.
+
+### Consent and withdrawal checks
+
+Consent is version-bound to the research protocol. The latest consent record per participant/protocol is used for eligibility counts. Access request submission, access review and each later usage declaration recheck that at least one current participant consent covers every requested category. Withdrawal therefore removes that participant from subsequent eligibility calculations.
+
+The prototype does not implement a real data-processing engine, and it does not automatically contact external data stores or erase external datasets. Any future real-data integration would need enforceable revocation propagation and evidence of how previously derived outputs are handled.
+
+### Policy versioning and research review
+
+Protocol submissions record the community policy version active at submission. Access request submission is limited by that protocol version's retention, while access review also checks the currently active community duration/benefit rules. Governance decisions record the policy version used at review. Historical policy configurations are retained by the community policy engine.
+
+### Privacy and visibility
+
+- Community members see public protocol summaries, aggregate feedback totals, public access-request summaries, benefit progress and usage summaries.
+- Individual feedback comments and internal review notes are restricted to authorised reviewers/admins.
+- Access request rationale and internal review notes are restricted to the applicant and reviewers/admins.
+- An individual sees their own protocol consent history.
+- The API has no endpoint for downloading participant records or real mental-health data.
+
+### Ethics and benefit-sharing evidence limits
+
+Ethics approval/not-required positions and references are self-reported by applicants. The application does not connect to an ethics committee or verify approval documents. Benefit commitments and reported delivery are also applicant declarations. The workflow provides a record for community oversight, not independent assurance.
+
+
+For separation of roles in the prototype, the protocol submitter is excluded from participant consent eligibility for that protocol. Consent eligibility also requires current active community membership; a former member's historic grant does not count toward a later access approval or usage declaration.
