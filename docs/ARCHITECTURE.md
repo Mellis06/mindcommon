@@ -99,3 +99,29 @@ A "varied" appeal outcome records a required follow-up action, but it does not a
 - Conflict disclosure text is sensitive governance information and should remain in the restricted route.
 - The public decision register must use public summaries, not internal review notes or conflict details.
 - Appeal eligibility is determined from the internal affected-account reference, which is never included in the public response.
+
+
+## Community governance policy engine (v0.7)
+
+The policy engine is per-community and versioned. Each community has one policy root record containing:
+- the active version and active configuration;
+- at most one pending proposal with the active version it was based on;
+- activated version history;
+- withdrawn/rejected proposal history.
+
+A member with active membership can propose a configuration. Activation or rejection requires a different reviewer/admin and a recorded adoption/rejection explanation. Activation uses a conditional update against the proposal's base version. The pending proposal and active policy are updated in one MongoDB document operation, so a stale proposal cannot replace a newer active version.
+
+### Policy enforcement boundaries
+
+The active configuration is used by server routes, not only by form controls:
+- membership request type and approval workflow;
+- representative self-nomination and permitted selection method;
+- required appointment dates and term duration limits;
+- permitted decision methods;
+- appeal availability and deadlines for decisions created after activation.
+
+A decision stores the active policy version at the time it is created, along with the appeal state/deadline. A later policy version does not retroactively change the appeal eligibility already stored on a prior decision.
+
+The conflict-of-interest declaration and independent reviewer requirements are fixed safeguards in this prototype, not configurable switches. The system does not verify the truth of eligibility statements, the legitimacy of a selection process, or the evidence of community adoption.
+
+If no policy is active, the v0.6 fallback workflow remains in effect. Policy configuration does not create representative authority or grant application-admin privileges.

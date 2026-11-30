@@ -30,6 +30,7 @@
     conflictDeclarations: [],
     governanceDecisions: [],
     governanceAppeals: [],
+    communityPolicies: [],
     adminUsers: [],
     adminPagination: { page: 1, pages: 1, total: 0, limit: 25 },
     adminSearch: "",
@@ -175,7 +176,8 @@
       api("/representation/nominations"),
       api("/representation/conflicts"),
       api("/representation/decisions"),
-      api("/representation/appeals")
+      api("/representation/appeals"),
+      api("/community-policies")
     ]);
     state.consents = Array.isArray(results[0] && results[0].records) ? results[0].records : [];
     state.requests = Array.isArray(results[1] && results[1].requests) ? results[1].requests : [];
@@ -186,6 +188,7 @@
     state.conflictDeclarations = Array.isArray(results[6] && results[6].disclosures) ? results[6].disclosures : [];
     state.governanceDecisions = Array.isArray(results[7] && results[7].decisions) ? results[7].decisions : [];
     state.governanceAppeals = Array.isArray(results[8] && results[8].appeals) ? results[8].appeals : [];
+    state.communityPolicies = Array.isArray(results[9] && results[9].policies) ? results[9].policies : [];
   }
 
   function statusPill(status) {
@@ -433,6 +436,8 @@
       if (!nominationByMembership.has(item.membershipId)) nominationByMembership.set(item.membershipId, item);
     });
     const membershipRows = state.memberships.map(membership => {
+      const communityPolicy = state.communityPolicies.find(item => item.communityKey === membership.communityKey);
+      const activeConfiguration = communityPolicy?.activeConfiguration || null;
       const mine = membership.user && membership.user.name ? " · " + escapeHtml(membership.user.name) : "";
       const review = membership.reviewNote
         ? '<p class="record-note">' + escapeHtml(membership.reviewNote) + '</p>'
@@ -442,6 +447,7 @@
           '<label>Decision</label><select name="status"><option value="active">Approve membership</option><option value="rejected">Reject membership</option></select>' +
           '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record the internal review rationale."></textarea>' +
           '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write a short reason suitable for the decision register. Do not include personal details."></textarea>' +
+          decisionMethodSelect(activeConfiguration) +
           '<button class="btn" type="submit">Record membership decision</button></form>'
         : (!moderator && ["pending", "active"].includes(membership.status)
           ? '<button class="btn secondary" type="button" data-leave-membership="' + escapeHtml(membership.id) + '">Leave community</button>'
@@ -449,24 +455,29 @@
       const nomination = membership.status === "active" && membership.isMine
         ? nominationByMembership.get(membership.id)
         : null;
-      const nominationForm = membership.status === "active" && (!nomination || ["not-appointed", "withdrawn", "resigned", "term-ended"].includes(nomination.status))
+      const nominationForm = membership.status === "active" && activeConfiguration?.representation?.selfNominationAllowed !== false && (!nomination || ["not-appointed", "withdrawn", "resigned", "term-ended"].includes(nomination.status))
         ? '<form class="nomination-form" data-nomination-membership="' + escapeHtml(membership.id) + '">' +
           '<strong>Self-nominate for a representative role</strong>' +
           '<label>Role title</label><input name="roleTitle" minlength="3" maxlength="120" required placeholder="e.g. Community data representative">' +
           '<label>Proposed mandate</label><textarea name="mandate" minlength="30" maxlength="1000" rows="3" required placeholder="Describe the responsibilities, scope and limits of the proposed role."></textarea>' +
           '<label>How did the community select or propose this process?</label><select name="selectionMethod" required>' +
-          '<option value="community-defined">Community-defined process</option><option value="open-call">Open call</option><option value="consensus">Consensus</option><option value="election">Election</option><option value="appointment">Appointment</option><option value="other">Other</option></select>' +
+          (activeConfiguration?.representation?.allowedSelectionMethods || ["community-defined", "open-call", "consensus", "election", "appointment", "other"]).map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(methodLabels[method] || method) + '</option>').join("") + '</select>' +
           '<label>Describe the process used or proposed</label><textarea name="selectionDescription" minlength="20" maxlength="600" rows="2" required placeholder="Explain who participated and how the process was agreed."></textarea>' +
           '<button class="btn" type="submit">Submit self-nomination</button></form>'
         : "";
 
+      const nominationPolicyNote = membership.status === "active" && activeConfiguration?.representation?.selfNominationAllowed === false
+        ? '<p class="field-hint">Self-nomination is not allowed under the active community policy.</p>'
+        : "";
       return '<article class="membership-card"><div class="record-head"><div><h3>' + escapeHtml(membership.communityName) + '</h3><small>' +
         escapeHtml(participationLabels[membership.participationType] || membership.participationType) + mine +
         ' · Requested ' + escapeHtml(formatDate(membership.createdAt)) + '</small></div>' + statusPill(membership.status) +
-        '</div><p class="record-description">' + escapeHtml(membership.reason) + '</p>' + review + actions + nominationForm + '</article>';
+        '</div><p class="record-description">' + escapeHtml(membership.reason) + '</p>' + review + actions + nominationPolicyNote + nominationForm + '</article>';
     }).join("");
 
     const nominationCards = state.nominations.map(nomination => {
+      const communityPolicy = state.communityPolicies.find(item => item.communityName.toLocaleLowerCase() === nomination.communityName.toLocaleLowerCase());
+      const activeConfiguration = communityPolicy?.activeConfiguration || null;
       const declaration = state.conflictDeclarations.find(item => item.nominationId === nomination.id);
       const conflictForm = nomination.isMine && nomination.status === "submitted" && (!declaration || declaration.reviewStatus === "pending")
         ? '<form class="conflict-declaration-form" data-conflict-nomination="' + escapeHtml(nomination.id) + '">' +
@@ -491,18 +502,25 @@
             ? '<option value="cleared">Cleared</option><option value="mitigation-agreed">Mitigation agreed</option><option value="recusal-required">Recusal required</option>'
             : '<option value="cleared">Cleared</option>') + '</select>' +
           '<label>Review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record how the declaration was assessed. This note is restricted to the candidate and authorised reviewers."></textarea>' +
+          decisionMethodSelect(activeConfiguration) +
           '<button class="btn secondary" type="submit">Review declaration</button></form>'
         : "";
 
       const canDecide = moderator && nomination.status === "submitted" && declaration &&
         ["cleared", "mitigation-agreed", "recusal-required"].includes(declaration.reviewStatus) &&
         (!nomination.isMine) && declaration.reviewStatus !== "pending";
+      const termDatesRequired = Boolean(activeConfiguration && (
+        activeConfiguration.representation.termRequired ||
+        activeConfiguration.representation.minimumTermMonths !== null ||
+        activeConfiguration.representation.maximumTermMonths !== null
+      ));
       const nominationDecisionForm = canDecide
         ? '<form class="nomination-decision-form" data-nomination-decision="' + escapeHtml(nomination.id) + '">' +
           '<label>Representative decision</label><select name="status"><option value="appointed">Record appointment</option><option value="not-appointed">Do not appoint</option></select>' +
           '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record the reviewer rationale."></textarea>' +
           '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write the reason for the public decision register."></textarea>' +
-          '<div class="term-date-fields"><div><label>Term start (optional)</label><input type="date" name="termStart"></div><div><label>Term end (optional)</label><input type="date" name="termEnd"></div></div>' +
+          decisionMethodSelect(activeConfiguration) +
+          '<div class="term-date-fields"><div><label>Term start ' + (termDatesRequired ? '(required)' : '(optional)') + '</label><input type="date" name="termStart"' + (termDatesRequired ? ' required' : '') + '></div><div><label>Term end ' + (termDatesRequired ? '(required)' : '(optional)') + '</label><input type="date" name="termEnd"' + (termDatesRequired ? ' required' : '') + '></div></div>' +
           '<button class="btn" type="submit">Record representative decision</button></form>'
         : "";
 
@@ -514,6 +532,7 @@
           '<strong>' + (nomination.isMine ? "Resign from this appointment" : "Record end of appointment") + '</strong>' +
           '<label>Internal note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Explain the reason for the resignation or end of appointment."></textarea>' +
           '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write a short summary for the decision register."></textarea>' +
+          decisionMethodSelect(activeConfiguration) +
           '<button class="btn secondary" type="submit">' + (nomination.isMine ? "Record resignation" : "End appointment") + '</button></form>'
         : "";
 
@@ -528,14 +547,31 @@
 
     const memberWarnings = '<div class="governance-disclaimer"><strong>Membership and representation are not automatically verified by this software.</strong><p>Community names and participation types are self-declared. An active membership is an application record, not proof of identity or lived experience. A recorded appointment does not establish community-wide legitimacy. Each community must define its own fair selection and accountability process.</p></div>';
 
+    const publishedCommunityRules = state.communityPolicies
+      .filter(policy => policy.activeVersion > 0 && policy.activeConfiguration)
+      .map(policy => {
+        const configuration = policy.activeConfiguration;
+        return '<article class="published-policy-summary"><div class="record-head"><div><h3>' +
+          escapeHtml(policy.communityName) + '</h3><small>Published community policy · Version ' +
+          Number(policy.activeVersion) + '</small></div>' + statusPill("active") + '</div>' +
+          '<p><strong>Membership:</strong> ' + (configuration.membership.approvalRequired
+            ? "Administrator approval required"
+            : "Open under the published criteria") + '</p>' +
+          '<p><strong>Eligibility:</strong> ' + escapeHtml(configuration.membership.eligibilityStatement) + '</p>' +
+          '<p><strong>Participation types:</strong> ' + escapeHtml(configuration.membership.allowedParticipationTypes.join(", ")) + '</p></article>';
+      }).join("");
+
     const membershipForm = '<section class="panel"><form id="membership-form" class="form-grid">' +
-      '<div><label for="community-name">Community or group name</label><input id="community-name" name="communityName" minlength="3" maxlength="120" required placeholder="Name used by your community"></div>' +
+      '<div><label for="community-name">Community or group name</label><input id="community-name" name="communityName" list="community-policy-list" minlength="3" maxlength="120" required placeholder="Name used by your community"><datalist id="community-policy-list">' +
+      state.communityPolicies.map(policy => '<option value="' + escapeHtml(policy.communityName) + '"></option>').join("") + '</datalist></div>' +
       '<div><label for="participation-type">How are you participating?</label><select id="participation-type" name="participationType" required><option value="community-member">Community member</option><option value="community-worker">Community worker</option><option value="community-organisation">Community organisation</option><option value="civil-society">Civil society</option><option value="researcher">Researcher</option><option value="other">Other</option></select></div>' +
       '<div class="span-2"><label for="membership-reason">Why would you like to participate?</label><textarea id="membership-reason" name="reason" rows="3" minlength="20" maxlength="500" required placeholder="Describe your interest in participating. Do not disclose health status or private case details."></textarea></div>' +
       '<div class="span-2 form-footer"><p class="field-hint">Membership requests require administrator review. Do not include mental-health information or identity documents.</p><button class="btn" type="submit">Request membership</button></div>' +
       '</form></section>';
 
     return memberWarnings +
+      '<div class="section-head"><div><h2>Published community membership rules</h2><p>Review active policy criteria before submitting a membership request.</p></div></div>' +
+      (publishedCommunityRules || '<div class="panel empty-panel">No published community membership policies are available yet.</div>') +
       '<div class="section-head"><div><h2>Community membership</h2><p>Request membership in a community group and track its review status.</p></div><button type="button" class="btn secondary" data-action="refresh-representation">Refresh records</button></div>' +
       membershipForm +
       '<div class="section-head"><div><h2>Membership records</h2><p>' + state.memberships.length + ' membership record(s) visible to your account.</p></div></div>' +
@@ -543,6 +579,185 @@
       '<div class="section-head"><div><h2>Representative nominations and appointments</h2><p>Self-nomination requires an active membership and a reviewed conflict-of-interest declaration.</p></div></div>' +
       (nominationCards || '<div class="panel empty-panel">No nominations are currently visible to your account.</div>') +
       '<div class="governance-disclaimer"><strong>Conflict disclosures are restricted.</strong><p>Only the person making a declaration and authorised reviewers/admins can see its details. A reviewer cannot review their own declaration. Appointment requires a reviewed declaration; a recusal-required outcome blocks appointment under the current mandate.</p></div>';
+  }
+
+  function viewPolicies() {
+    const moderator = ["reviewer", "admin"].includes(state.user.role);
+    const activeMemberships = state.memberships.filter(item => item.isMine && item.status === "active");
+    const participationOptions = [
+      ["community-member", "Community member"],
+      ["community-worker", "Community worker"],
+      ["community-organisation", "Community organisation"],
+      ["civil-society", "Civil society"],
+      ["researcher", "Researcher"],
+      ["other", "Other"]
+    ];
+    const selectionOptions = [
+      ["community-defined", "Community-defined process"],
+      ["open-call", "Open call"],
+      ["consensus", "Consensus"],
+      ["election", "Election"],
+      ["appointment", "Appointment"],
+      ["other", "Other"]
+    ];
+    const decisionOptions = [
+      ["deliberation", "Deliberation"],
+      ["consensus", "Consensus"],
+      ["election", "Election"],
+      ["appointment", "Appointment"],
+      ["other", "Other"]
+    ];
+    const defaultConfiguration = {
+      membership: {
+        approvalRequired: true,
+        allowedParticipationTypes: participationOptions.map(item => item[0]),
+        eligibilityStatement: "Community membership is open to people who meet the criteria agreed by the community. The community should publish any additional eligibility requirements before applying them."
+      },
+      representation: {
+        allowedSelectionMethods: selectionOptions.map(item => item[0]),
+        selfNominationAllowed: true,
+        termRequired: false,
+        minimumTermMonths: null,
+        maximumTermMonths: null
+      },
+      decisionMaking: {
+        allowedMethods: decisionOptions.map(item => item[0]),
+        processDescription: "The community should explain how decisions are discussed, who participates, how reasons are recorded, and how disagreement is handled."
+      },
+      conflicts: {
+        declarationRequired: true,
+        independentReviewRequired: true
+      },
+      appeals: {
+        enabled: true,
+        windowDays: null
+      }
+    };
+
+    function checkboxSet(name, options, selected) {
+      return '<div class="policy-check-grid">' + options.map(([value, label]) =>
+        '<label class="policy-check"><input type="checkbox" name="' + escapeHtml(name) + '" value="' + escapeHtml(value) +
+        '"' + (selected.includes(value) ? " checked" : "") + '> <span>' + escapeHtml(label) + '</span></label>'
+      ).join("") + '</div>';
+    }
+
+    function configurationSummary(configuration) {
+      if (!configuration) return '<p class="field-hint">No active policy version yet. Existing prototype defaults remain in effect.</p>';
+      const membershipMode = configuration.membership.approvalRequired ? "Administrator approval required" : "Open membership under the published criteria";
+      const types = configuration.membership.allowedParticipationTypes.join(", ");
+      const methods = configuration.representation.allowedSelectionMethods.join(", ");
+      const decisions = configuration.decisionMaking.allowedMethods.join(", ");
+      const term = configuration.representation.termRequired
+        ? "Term dates required" + (configuration.representation.minimumTermMonths ? "; minimum " + configuration.representation.minimumTermMonths + " months" : "") +
+          (configuration.representation.maximumTermMonths ? "; maximum " + configuration.representation.maximumTermMonths + " months" : "")
+        : "Term dates optional";
+      const appeal = configuration.appeals.enabled
+        ? (configuration.appeals.windowDays ? configuration.appeals.windowDays + "-day appeal window" : "Appeals enabled; no fixed deadline")
+        : "Appeals disabled for new decisions under this version";
+      return '<dl class="policy-facts">' +
+        '<div><dt>Membership</dt><dd>' + escapeHtml(membershipMode) + '</dd></div>' +
+        '<div><dt>Eligible participation types</dt><dd>' + escapeHtml(types) + '</dd></div>' +
+        '<div><dt>Representative selection</dt><dd>' + escapeHtml(methods) + '</dd></div>' +
+        '<div><dt>Nomination and term</dt><dd>' + (configuration.representation.selfNominationAllowed ? "Self-nomination enabled" : "Self-nomination disabled") + ' · ' + escapeHtml(term) + '</dd></div>' +
+        '<div><dt>Decision methods</dt><dd>' + escapeHtml(decisions) + '</dd></div>' +
+        '<div><dt>Appeals</dt><dd>' + escapeHtml(appeal) + '</dd></div>' +
+        '</dl><p class="policy-eligibility">' + escapeHtml(configuration.membership.eligibilityStatement) + '</p>' +
+        '<p class="field-hint">' + escapeHtml(configuration.decisionMaking.processDescription) + '</p>' +
+        '<p class="policy-safeguard">Mandatory safeguards: conflict-of-interest declaration and independent review remain enabled.</p>';
+    }
+
+    const cards = state.communityPolicies.map(policy => {
+      const pending = policy.pendingProposal;
+      let pendingPanel = "";
+      if (pending) {
+        const activationMethodChoices = (pending.configuration?.decisionMaking?.allowedMethods || ["other"])
+          .map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(decisionOptions.find(item => item[0] === method)?.[1] || method) + '</option>').join("");
+        const rejectionMethodChoices = (policy.activeConfiguration?.decisionMaking?.allowedMethods ||
+          pending.configuration?.decisionMaking?.allowedMethods || ["other"])
+          .map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(decisionOptions.find(item => item[0] === method)?.[1] || method) + '</option>').join("");
+        const adoptionPanel = moderator && !pending.proposedByMe
+          ? '<form class="policy-activation-form" data-policy-activate="' + escapeHtml(policy.id) + '" data-proposal-id="' + escapeHtml(pending.id) + '">' +
+            '<strong>Independent policy adoption review</strong>' +
+            '<label>How was this policy adopted by the community?</label><select name="adoptionMethod" required><option value="community-deliberation">Community deliberation</option><option value="consensus">Consensus</option><option value="election">Election</option><option value="appointment">Appointment</option><option value="other">Other</option></select>' +
+            '<label>Decision method used</label><select name="decisionMethod" required>' + activationMethodChoices + '</select>' +
+            '<label>Public adoption summary</label><textarea name="adoptionSummary" rows="3" minlength="30" maxlength="800" required placeholder="Explain how the community considered and adopted this policy. Do not include private information."></textarea>' +
+            '<button class="btn" type="submit">Activate policy version ' + (policy.activeVersion + 1) + '</button></form>' +
+            '<form class="policy-rejection-form" data-policy-reject="' + escapeHtml(policy.id) + '">' +
+            '<strong>Do not adopt this proposal</strong>' +
+            '<label>Decision method</label><select name="decisionMethod" required>' + rejectionMethodChoices + '</select>' +
+            '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="800" required placeholder="Record the reviewer rationale."></textarea>' +
+            '<label>Public rejection summary</label><textarea name="publicSummary" rows="2" minlength="30" maxlength="800" required placeholder="Explain why the proposal was not adopted."></textarea>' +
+            '<button class="btn danger" type="submit">Reject policy proposal</button></form>'
+          : (pending.proposedByMe
+            ? '<p class="field-hint">You proposed this version. A different authorised reviewer must activate or reject it. You may withdraw the pending proposal.</p><button class="btn secondary" type="button" data-policy-cancel="' + escapeHtml(policy.id) + '">Withdraw policy proposal</button>'
+            : '<p class="field-hint">A policy proposal is awaiting independent review.</p>');
+        pendingPanel = '<section class="policy-pending"><div class="record-head"><div><strong>Pending policy proposal · proposed version ' + (policy.activeVersion + 1) + '</strong><small>Submitted ' + escapeHtml(formatDate(pending.proposedAt)) + '</small></div>' + statusPill("pending") + '</div>' +
+          '<p class="record-description">' + escapeHtml(pending.rationale) + '</p>' +
+          configurationSummary(pending.configuration) + adoptionPanel + '</section>';
+      }
+
+      const history = (policy.history || []).slice().reverse().map(entry =>
+        '<article class="policy-history-entry"><strong>Version ' + Number(entry.version) + '</strong><span>' +
+        escapeHtml(entry.adoptionMethod) + ' · ' + escapeHtml(entry.decisionMethod) + ' · ' + escapeHtml(formatDate(entry.adoptedAt)) +
+        '</span><p>' + escapeHtml(entry.adoptionSummary) + '</p></article>'
+      ).join("");
+      const proposalHistory = (policy.proposalHistory || []).slice().reverse().map(entry =>
+        '<article class="policy-history-entry"><strong>Proposal ' + escapeHtml(entry.status) + '</strong><span>' +
+        'Against version ' + Number(entry.baseVersion) + ' · ' + escapeHtml(formatDate(entry.decidedAt)) +
+        '</span><p>' + escapeHtml(entry.publicSummary) + '</p></article>'
+      ).join("");
+
+      return '<article class="policy-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(policy.communityName) +
+        '</span><h3>' + (policy.activeVersion ? 'Active policy · Version ' + Number(policy.activeVersion) : "No active policy yet") +
+        '</h3><small>One policy record per community; new versions do not overwrite the history.</small></div>' +
+        (policy.activeVersion ? statusPill("active") : statusPill("pending")) + '</div>' +
+        configurationSummary(policy.activeConfiguration) + pendingPanel +
+        (history ? '<details class="policy-history"><summary>Policy version history (' + (policy.history || []).length + ')</summary>' + history + '</details>' : '') +
+        (proposalHistory ? '<details class="policy-history"><summary>Previous proposals (' + (policy.proposalHistory || []).length + ')</summary>' + proposalHistory + '</details>' : '') +
+        '</article>';
+    }).join("");
+
+    const selectedMembership = activeMemberships[0] || null;
+    const existingForSelected = selectedMembership
+      ? state.communityPolicies.find(policy => policy.communityKey === selectedMembership.communityKey)
+      : null;
+    const initial = existingForSelected?.activeConfiguration || defaultConfiguration;
+    const memberOptions = activeMemberships.map((membership, index) =>
+      '<option value="' + escapeHtml(membership.communityKey) + '"' + (index === 0 ? " selected" : "") + '>' +
+      escapeHtml(membership.communityName) + '</option>'
+    ).join("");
+
+    const proposalForm = activeMemberships.length
+      ? '<section class="panel"><form id="community-policy-form" class="form-grid">' +
+        '<div class="span-2"><label for="policy-community">Community</label><select id="policy-community" name="communityKey" data-policy-community required>' + memberOptions + '</select></div>' +
+        '<div class="span-2"><h3>Membership rules</h3><p class="field-hint">Choose who may request membership and whether approval is required.</p></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="approvalRequired"' + (initial.membership.approvalRequired ? " checked" : "") + '> Require administrator approval before membership becomes active</label></div>' +
+        '<div class="span-2"><label>Allowed participation types</label>' + checkboxSet("allowedParticipationTypes", participationOptions, initial.membership.allowedParticipationTypes) + '</div>' +
+        '<div class="span-2"><label for="policy-eligibility">Eligibility statement</label><textarea id="policy-eligibility" name="eligibilityStatement" rows="3" minlength="20" maxlength="700" required>' + escapeHtml(initial.membership.eligibilityStatement) + '</textarea></div>' +
+        '<div class="span-2"><h3>Representation rules</h3></div>' +
+        '<div class="span-2"><label>Allowed selection methods</label>' + checkboxSet("allowedSelectionMethods", selectionOptions, initial.representation.allowedSelectionMethods) + '</div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="selfNominationAllowed"' + (initial.representation.selfNominationAllowed ? " checked" : "") + '> Allow members to nominate themselves</label></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="termRequired"' + (initial.representation.termRequired ? " checked" : "") + '> Require a term start and end date for appointments</label></div>' +
+        '<div><label for="policy-min-term">Minimum term (months, optional)</label><input id="policy-min-term" type="number" name="minimumTermMonths" min="1" max="120" value="' + (initial.representation.minimumTermMonths ?? "") + '"></div>' +
+        '<div><label for="policy-max-term">Maximum term (months, optional)</label><input id="policy-max-term" type="number" name="maximumTermMonths" min="1" max="120" value="' + (initial.representation.maximumTermMonths ?? "") + '"></div>' +
+        '<div class="span-2"><h3>Decision procedures</h3></div>' +
+        '<div class="span-2"><label>Allowed decision methods</label>' + checkboxSet("allowedDecisionMethods", decisionOptions, initial.decisionMaking.allowedMethods) + '</div>' +
+        '<div class="span-2"><label for="policy-process">How should decisions be made and recorded?</label><textarea id="policy-process" name="processDescription" rows="3" minlength="20" maxlength="800" required>' + escapeHtml(initial.decisionMaking.processDescription) + '</textarea></div>' +
+        '<div class="span-2"><h3>Appeals</h3></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="appealsEnabled"' + (initial.appeals.enabled ? " checked" : "") + '> Allow appeals against eligible governance decisions</label></div>' +
+        '<div><label for="policy-appeal-window">Appeal window (days)</label><input id="policy-appeal-window" type="number" name="appealWindowDays" min="1" max="365" value="' + (initial.appeals.windowDays ?? "") + '" placeholder="No fixed deadline"></div>' +
+        '<div class="span-2"><div class="policy-safeguard"><strong>Mandatory safeguards</strong><p>Conflict-of-interest declarations and independent review remain required. These protections cannot be disabled in this prototype.</p></div></div>' +
+        '<div class="span-2"><label for="policy-rationale">Why is this policy being proposed or changed?</label><textarea id="policy-rationale" name="rationale" rows="3" minlength="30" maxlength="1200" required placeholder="Describe the community need and how the proposed rules were developed."></textarea></div>' +
+        '<div class="span-2 form-footer"><p class="field-hint">Submitting creates a pending version. A different authorised reviewer must record the community adoption method and public summary before it becomes active.</p><button class="btn" type="submit">Submit policy proposal</button></div>' +
+        '</form></section>'
+      : '<div class="panel empty-panel">You need an active community membership before proposing a governance policy. Request membership under Community representation first.</div>';
+
+    return '<div class="governance-disclaimer"><strong>Community rules are community-defined.</strong><p>Each community has its own versioned policy. A proposal does not become active until a different authorised reviewer records how the community adopted it. New policy versions apply to future actions; they do not silently rewrite earlier decisions. These settings are governance records, not proof that a community has authorised a particular policy.</p></div>' +
+      '<div class="section-head"><div><h2>Community policy proposals</h2><p>Propose or review rules for membership, representation, decision procedures and appeals.</p></div><button class="btn secondary" type="button" data-action="refresh-representation">Refresh policies</button></div>' +
+      proposalForm +
+      '<div class="section-head"><div><h2>Community policy register</h2><p>' + state.communityPolicies.length + ' community policy record(s) visible to your account.</p></div></div>' +
+      (cards || '<div class="panel empty-panel">No community-specific policy records yet. An active member can propose the first version.</div>') +
+      '<div class="callout"><p>Membership eligibility statements are published guidance, not automated identity verification. Decision methods and selection descriptions are recorded as declared processes; the software does not verify elections, consensus, or community representation.</p></div>';
   }
 
   function viewDecisions() {
@@ -562,7 +777,8 @@
       return '<article class="decision-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(decision.reference) +
         ' · ' + escapeHtml(decision.communityName) + '</span><h3>' + escapeHtml(decision.title) + '</h3><small>' +
         escapeHtml(formatDate(decision.decidedAt)) + ' · Recorded by ' + escapeHtml(decision.decidingRole || "moderator") +
-        '</small></div>' + statusPill(decision.outcome) + '</div><p class="record-description">' +
+        (decision.decisionMethod ? ' · Method: ' + escapeHtml(decision.decisionMethod) : '') +
+        (Number(decision.policyVersion || 0) > 0 ? ' · Policy v' + Number(decision.policyVersion) : ' · Prototype defaults') + '</small></div>' + statusPill(decision.outcome) + '</div><p class="record-description">' +
         escapeHtml(decision.publicSummary) + '</p>' +
         (decision.appealDeadline ? '<p class="field-hint">Appeal deadline: ' + escapeHtml(formatDate(decision.appealDeadline)) + '</p>' : '') +
         (decision.canAppeal ? '<p class="field-hint">You are recorded as the affected party for this decision.</p>' : '') +
@@ -570,11 +786,14 @@
     }).join("");
 
     const appealCards = state.governanceAppeals.map(appeal => {
+      const communityPolicy = state.communityPolicies.find(item => item.communityName.toLocaleLowerCase() === (appeal.communityName || "").toLocaleLowerCase());
+      const activeConfiguration = communityPolicy?.activeConfiguration || null;
       const reviewForm = ["reviewer", "admin"].includes(state.user.role) && appeal.status === "submitted"
         ? '<form class="appeal-review-form" data-appeal-review="' + escapeHtml(appeal.id) + '">' +
           '<label>Appeal outcome</label><select name="status"><option value="upheld">Original decision upheld</option><option value="varied">Decision varied</option><option value="dismissed">Appeal dismissed</option></select>' +
           '<label>Review reason</label><textarea name="note" rows="2" minlength="20" maxlength="800" required placeholder="Explain the appeal outcome."></textarea>' +
           '<label>Implementation action (required if varied)</label><textarea name="implementationNote" rows="2" maxlength="800" placeholder="Describe the follow-up action if the original decision is varied."></textarea>' +
+          decisionMethodSelect(activeConfiguration) +
           '<button class="btn" type="submit">Record appeal outcome</button></form>'
         : "";
       return '<article class="appeal-card"><div class="record-head"><div><span class="eyebrow">' +
@@ -647,6 +866,7 @@
     audit: { title: "Audit trail", render: viewAudit },
     community: { title: "Community governance", render: viewCommunity },
     representation: { title: "Community representation", render: viewRepresentation },
+    policies: { title: "Governance policies", render: viewPolicies },
     decisions: { title: "Decision register & appeals", render: viewDecisions },
     users: { title: "User management", render: viewUsers },
     "change-password": { title: "Change password", render: viewChangePassword }
@@ -883,6 +1103,68 @@
     }
   }
 
+  function decisionMethodSelect(configuration, selected) {
+    const options = configuration?.decisionMaking?.allowedMethods || ["deliberation", "consensus", "election", "appointment", "other"];
+    return '<label>Decision method</label><select name="decisionMethod" required>' +
+      options.map(method => '<option value="' + escapeHtml(method) + '"' + (selected === method ? " selected" : "") + '>' +
+        escapeHtml(method.charAt(0).toUpperCase() + method.slice(1).replaceAll("-", " ")) + '</option>').join("") +
+      '</select>';
+  }
+
+  function defaultCommunityPolicyConfiguration() {
+    return {
+      membership: {
+        approvalRequired: true,
+        allowedParticipationTypes: ["community-member", "community-worker", "community-organisation", "civil-society", "researcher", "other"],
+        eligibilityStatement: "Community membership is open to people who meet the criteria agreed by the community. The community should publish any additional eligibility requirements before applying them."
+      },
+      representation: {
+        allowedSelectionMethods: ["community-defined", "open-call", "consensus", "election", "appointment", "other"],
+        selfNominationAllowed: true,
+        termRequired: false,
+        minimumTermMonths: null,
+        maximumTermMonths: null
+      },
+      decisionMaking: {
+        allowedMethods: ["deliberation", "consensus", "election", "appointment", "other"],
+        processDescription: "The community should explain how decisions are discussed, who participates, how reasons are recorded, and how disagreement is handled."
+      },
+      conflicts: { declarationRequired: true, independentReviewRequired: true },
+      appeals: { enabled: true, windowDays: null }
+    };
+  }
+
+  function populateCommunityPolicyForm(form, configuration) {
+    const config = configuration || defaultCommunityPolicyConfiguration();
+    const setValue = (name, value) => {
+      const field = form.elements.namedItem(name);
+      if (field) field.value = value === null || value === undefined ? "" : String(value);
+    };
+    const setChecked = (name, value) => {
+      const field = form.elements.namedItem(name);
+      if (field) field.checked = Boolean(value);
+    };
+    const setChecks = (name, values) => {
+      const selected = new Set(Array.isArray(values) ? values : []);
+      form.querySelectorAll('input[name="' + name + '"]').forEach(input => {
+        input.checked = selected.has(input.value);
+      });
+    };
+
+    setChecked("approvalRequired", config.membership.approvalRequired);
+    setChecks("allowedParticipationTypes", config.membership.allowedParticipationTypes);
+    setValue("eligibilityStatement", config.membership.eligibilityStatement);
+    setChecks("allowedSelectionMethods", config.representation.allowedSelectionMethods);
+    setChecked("selfNominationAllowed", config.representation.selfNominationAllowed);
+    setChecked("termRequired", config.representation.termRequired);
+    setValue("minimumTermMonths", config.representation.minimumTermMonths);
+    setValue("maximumTermMonths", config.representation.maximumTermMonths);
+    setChecks("allowedDecisionMethods", config.decisionMaking.allowedMethods);
+    setValue("processDescription", config.decisionMaking.processDescription);
+    setChecked("appealsEnabled", config.appeals.enabled);
+    setValue("appealWindowDays", config.appeals.windowDays);
+  }
+
   async function refreshRepresentation(message) {
     try {
       await loadData();
@@ -902,8 +1184,8 @@
     };
     setBusy(form, true);
     try {
-      await api("/representation/memberships", { method: "POST", body });
-      await refreshRepresentation("Membership request submitted for review.");
+      const response = await api("/representation/memberships", { method: "POST", body });
+      await refreshRepresentation(response.message || "Membership request submitted for review.");
     } catch (error) {
       handleApiError(error);
     } finally {
@@ -916,7 +1198,8 @@
     const body = {
       status: values.get("status"),
       note: values.get("note"),
-      publicSummary: values.get("publicSummary")
+      publicSummary: values.get("publicSummary"),
+      decisionMethod: values.get("decisionMethod")
     };
     setBusy(form, true);
     try {
@@ -991,7 +1274,11 @@
 
   async function reviewConflict(form) {
     const values = new FormData(form);
-    const body = { status: values.get("status"), note: values.get("note") };
+    const body = {
+      status: values.get("status"),
+      note: values.get("note"),
+      decisionMethod: values.get("decisionMethod")
+    };
     setBusy(form, true);
     try {
       await api("/representation/conflicts/" + encodeURIComponent(form.dataset.conflictReview) + "/review", { method: "POST", body });
@@ -1008,7 +1295,8 @@
     const body = {
       status: values.get("status"),
       note: values.get("note"),
-      publicSummary: values.get("publicSummary")
+      publicSummary: values.get("publicSummary"),
+      decisionMethod: values.get("decisionMethod")
     };
     setBusy(form, true);
     try {
@@ -1025,7 +1313,8 @@
     const values = new FormData(form);
     const body = {
       note: values.get("note"),
-      publicSummary: values.get("publicSummary")
+      publicSummary: values.get("publicSummary"),
+      decisionMethod: values.get("decisionMethod")
     };
     const action = form.closest(".nomination-card")?.querySelector(".record-head h3")?.textContent || "this appointment";
     if (!window.confirm("Record the end of " + action + "?")) return;
@@ -1066,7 +1355,8 @@
     const status = values.get("status");
     const body = {
       status,
-      note: values.get("note")
+      note: values.get("note"),
+      decisionMethod: values.get("decisionMethod")
     };
     const implementationNote = String(values.get("implementationNote") || "").trim();
     if (status === "varied") body.implementationNote = implementationNote;
@@ -1079,6 +1369,124 @@
     } finally {
       setBusy(form, false);
     }
+  }
+
+  async function submitCommunityPolicy(form) {
+    const values = new FormData(form);
+    const communityKey = String(values.get("communityKey") || "");
+    const membership = state.memberships.find(item => item.communityKey === communityKey && item.isMine && item.status === "active");
+    if (!membership) {
+      flash("Choose one of your active community memberships.", "error");
+      return;
+    }
+
+    const readNumber = (name) => {
+      const value = String(values.get(name) || "").trim();
+      return value ? Number(value) : null;
+    };
+    const appealsEnabled = values.get("appealsEnabled") === "on";
+    const configuration = {
+      membership: {
+        approvalRequired: values.get("approvalRequired") === "on",
+        allowedParticipationTypes: values.getAll("allowedParticipationTypes"),
+        eligibilityStatement: values.get("eligibilityStatement")
+      },
+      representation: {
+        allowedSelectionMethods: values.getAll("allowedSelectionMethods"),
+        selfNominationAllowed: values.get("selfNominationAllowed") === "on",
+        termRequired: values.get("termRequired") === "on",
+        minimumTermMonths: readNumber("minimumTermMonths"),
+        maximumTermMonths: readNumber("maximumTermMonths")
+      },
+      decisionMaking: {
+        allowedMethods: values.getAll("allowedDecisionMethods"),
+        processDescription: values.get("processDescription")
+      },
+      conflicts: {
+        declarationRequired: true,
+        independentReviewRequired: true
+      },
+      appeals: {
+        enabled: appealsEnabled,
+        windowDays: appealsEnabled ? readNumber("appealWindowDays") : null
+      }
+    };
+    const body = {
+      communityName: membership.communityName,
+      configuration,
+      rationale: values.get("rationale")
+    };
+
+    setBusy(form, true);
+    try {
+      await api("/community-policies", { method: "POST", body });
+      await refreshRepresentation("Community policy proposal submitted for independent review.");
+      state.view = "policies";
+      render();
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function activateCommunityPolicy(form) {
+    const values = new FormData(form);
+    const body = {
+      adoptionMethod: values.get("adoptionMethod"),
+      decisionMethod: values.get("decisionMethod"),
+      adoptionSummary: values.get("adoptionSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/community-policies/" + encodeURIComponent(form.dataset.policyActivate) + "/activate", { method: "POST", body });
+      await refreshRepresentation("A new community policy version is active.");
+      state.view = "policies";
+      render();
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function rejectCommunityPolicy(form) {
+    const values = new FormData(form);
+    const body = {
+      decisionMethod: values.get("decisionMethod"),
+      note: values.get("note"),
+      publicSummary: values.get("publicSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/community-policies/" + encodeURIComponent(form.dataset.policyReject) + "/reject", { method: "POST", body });
+      await refreshRepresentation("Policy proposal rejected. The current active version remains unchanged.");
+      state.view = "policies";
+      render();
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function cancelCommunityPolicy(id) {
+    if (!window.confirm("Withdraw this pending community policy proposal? The active policy version will remain unchanged.")) return;
+    try {
+      await api("/community-policies/" + encodeURIComponent(id) + "/cancel", { method: "POST" });
+      await refreshRepresentation("Pending policy proposal withdrawn.");
+      state.view = "policies";
+      render();
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  function updatePolicyFormForCommunity(select) {
+    const form = select.closest("#community-policy-form");
+    if (!form) return;
+    const policy = state.communityPolicies.find(item => item.communityKey === select.value);
+    populateCommunityPolicyForm(form, policy?.activeConfiguration || defaultCommunityPolicyConfiguration());
   }
 
   async function submitPasswordChange(form) {
@@ -1133,6 +1541,11 @@
 
 
   document.addEventListener("change", event => {
+    const policyCommunity = event.target.closest('select[data-policy-community]');
+    if (policyCommunity) {
+      updatePolicyFormForCommunity(policyCommunity);
+      return;
+    }
     const toggle = event.target.closest('input[name="hasConflict"]');
     if (!toggle) return;
     const form = toggle.closest(".conflict-declaration-form");
@@ -1237,6 +1650,12 @@
       return;
     }
 
+    const cancelPolicyButton = event.target.closest("[data-policy-cancel]");
+    if (cancelPolicyButton) {
+      await cancelCommunityPolicy(cancelPolicyButton.dataset.policyCancel);
+      return;
+    }
+
     const action = event.target.closest("[data-action]");
     if (action && action.dataset.action === "refresh-representation") {
       await refreshRepresentation("Community representation records refreshed.");
@@ -1262,6 +1681,9 @@
 
     if (form.id === "auth-form") await submitAuth(form);
     else if (form.id === "request-form") await submitRequest(form);
+    else if (form.id === "community-policy-form") await submitCommunityPolicy(form);
+    else if (form.matches("[data-policy-activate]")) await activateCommunityPolicy(form);
+    else if (form.matches("[data-policy-reject]")) await rejectCommunityPolicy(form);
     else if (form.id === "membership-form") await submitMembership(form);
     else if (form.matches("[data-membership-review]")) await reviewMembership(form);
     else if (form.matches("[data-nomination-membership]")) await submitNomination(form);

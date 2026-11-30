@@ -19,6 +19,12 @@ const {
 } = require("../validation/schemas");
 const { recordAudit } = require("../services/audit");
 const { recordGovernanceDecision } = require("../services/governanceDecisions");
+const {
+  getActiveCommunityConfiguration,
+  getAppealSettings,
+  termDurationInMonths,
+  validateDecisionMethod
+} = require("../services/communityPolicy");
 
 const router = express.Router();
 router.use(requireAuth, requirePasswordUpdated);
@@ -50,6 +56,8 @@ function publicDecision(decision, userId) {
     decidedAt: decision.decidedAt,
     decidingRole: decision.decidedBy && decision.decidedBy.role ? decision.decidedBy.role : "moderator",
     appealOpen: Boolean(decision.appealOpen),
+    decisionMethod: decision.decisionMethod || null,
+    policyVersion: Number(decision.policyVersion || 0),
     appealDeadline: decision.appealDeadline || null,
     canAppeal
   };
@@ -71,6 +79,7 @@ router.get("/memberships", async (req, res, next) => {
         id: membership._id.toString(),
         user: membership.userId ? { name: membership.userId.name, role: membership.userId.role } : null,
         communityName: membership.communityName,
+        communityKey: membership.communityKey,
         participationType: membership.participationType,
         reason: membership.reason,
         status: membership.status,
@@ -89,6 +98,14 @@ router.post("/memberships", validateBody(membershipSchema), async (req, res, nex
   try {
     const { communityName, participationType, reason } = req.validatedBody;
     const communityKey = communityName.trim().toLocaleLowerCase();
+    const policy = await getActiveCommunityConfiguration(communityKey);
+    if (policy && !policy.membership.allowedParticipationTypes.includes(participationType)) {
+      return res.status(400).json({
+        error: "PARTICIPATION_TYPE_NOT_ALLOWED",
+        message: "This participation type is not allowed by the active community membership policy."
+      });
+    }
+    const initialStatus = policy && policy.membership.approvalRequired === false ? "active" : "pending";
 
     const existing = await CommunityMembership.findOne({
       userId: req.user._id,
@@ -107,7 +124,7 @@ router.post("/memberships", validateBody(membershipSchema), async (req, res, nex
       existing.communityName = communityName;
       existing.participationType = participationType;
       existing.reason = reason;
-      existing.status = "pending";
+      existing.status = initialStatus;
       existing.reviewedBy = undefined;
       existing.reviewNote = undefined;
       existing.reviewedAt = undefined;
@@ -118,14 +135,15 @@ router.post("/memberships", validateBody(membershipSchema), async (req, res, nex
         communityName,
         communityKey,
         participationType,
-        reason
+        reason,
+        status: initialStatus
       });
     }
 
     await recordAudit({
       actorId: req.user._id,
       subjectId: req.user._id,
-      action: "representation.membership_requested",
+      action: initialStatus === "active" ? "representation.membership_auto_activated" : "representation.membership_requested",
       resourceType: "community_membership",
       resourceId: membership._id.toString(),
       details: { participationType }
@@ -136,7 +154,10 @@ router.post("/memberships", validateBody(membershipSchema), async (req, res, nex
         id: membership._id.toString(),
         communityName: membership.communityName,
         status: membership.status
-      }
+      },
+      message: membership.status === "active"
+        ? "Membership activated under the active community policy."
+        : "Membership request submitted for review."
     });
   } catch (error) {
     if (error.code === 11000) {
@@ -176,12 +197,17 @@ router.post("/memberships/:id/review", requireRole("admin"), validateBody(member
   try {
     if (!validId(req.params.id)) return res.status(400).json({ error: "INVALID_ID", message: "The membership ID is invalid." });
     const { status, note } = req.validatedBody;
-    const currentMembership = await CommunityMembership.findById(req.params.id).select("userId status");
+    const currentMembership = await CommunityMembership.findById(req.params.id).select("userId status communityKey");
     if (!currentMembership || currentMembership.status !== "pending") {
       return res.status(409).json({ error: "MEMBERSHIP_REVIEW_CONFLICT", message: "The membership is missing or has already been reviewed." });
     }
     if (currentMembership.userId.toString() === req.user._id.toString()) {
       return res.status(403).json({ error: "SELF_REVIEW_BLOCKED", message: "You cannot approve or reject your own membership request." });
+    }
+    const currentPolicy = await getActiveCommunityConfiguration(currentMembership.communityKey);
+    const decisionCheck = validateDecisionMethod(currentPolicy, req.validatedBody.decisionMethod);
+    if (!decisionCheck.valid) {
+      return res.status(400).json({ error: decisionCheck.error, message: decisionCheck.message });
     }
     const membership = await CommunityMembership.findOneAndUpdate(
       { _id: req.params.id, status: "pending" },
@@ -202,7 +228,8 @@ router.post("/memberships/:id/review", requireRole("admin"), validateBody(member
       outcome: status,
       affectedUserId: membership.userId,
       decidedBy: req.user._id,
-      appealOpen: true
+      decisionMethod: decisionCheck.method,
+      ...(await getAppealSettings(membership.communityKey))
     });
     await recordAudit({
       actorId: req.user._id,
@@ -268,6 +295,19 @@ router.post("/nominations", validateBody(nominationSchema), async (req, res, nex
     });
     if (!membership) {
       return res.status(403).json({ error: "ACTIVE_MEMBERSHIP_REQUIRED", message: "You need an active membership in this community before submitting a self-nomination." });
+    }
+    const policy = await getActiveCommunityConfiguration(membership.communityKey);
+    if (policy && !policy.representation.selfNominationAllowed) {
+      return res.status(403).json({
+        error: "SELF_NOMINATION_NOT_ALLOWED",
+        message: "The active community policy does not allow self-nomination for representative roles."
+      });
+    }
+    if (policy && !policy.representation.allowedSelectionMethods.includes(req.validatedBody.selectionMethod)) {
+      return res.status(400).json({
+        error: "SELECTION_METHOD_NOT_ALLOWED",
+        message: "The selected representative-selection method is not allowed by the active community policy."
+      });
     }
 
     const existing = await RepresentativeNomination.findOne({
@@ -352,6 +392,36 @@ router.post("/nominations/:id/decision", requireRole("reviewer", "admin"), valid
       return res.status(409).json({ error: "ACTIVE_MEMBERSHIP_REQUIRED", message: "The nominee's community membership is no longer active." });
     }
 
+    const policy = await getActiveCommunityConfiguration(nomination.communityKey);
+    const decisionCheck = validateDecisionMethod(policy, req.validatedBody.decisionMethod);
+    if (!decisionCheck.valid) {
+      return res.status(400).json({ error: decisionCheck.error, message: decisionCheck.message });
+    }
+    if (policy && req.validatedBody.status === "appointed") {
+      const representation = policy.representation;
+      const termDatesRequired = representation.termRequired ||
+        representation.minimumTermMonths !== null ||
+        representation.maximumTermMonths !== null;
+      if (termDatesRequired && (!req.validatedBody.termStart || !req.validatedBody.termEnd)) {
+        return res.status(400).json({
+          error: "TERM_DATES_REQUIRED",
+          message: "The active community policy requires term dates to enforce its appointment duration rules."
+        });
+      }
+      if (req.validatedBody.termStart && req.validatedBody.termEnd) {
+        const months = termDurationInMonths(
+          req.validatedBody.termStart + "T00:00:00.000Z",
+          req.validatedBody.termEnd + "T00:00:00.000Z"
+        );
+        if (representation.minimumTermMonths !== null && months < representation.minimumTermMonths) {
+          return res.status(400).json({ error: "TERM_TOO_SHORT", message: "The proposed appointment term is shorter than the active community policy allows." });
+        }
+        if (representation.maximumTermMonths !== null && months > representation.maximumTermMonths) {
+          return res.status(400).json({ error: "TERM_TOO_LONG", message: "The proposed appointment term exceeds the active community policy allows." });
+        }
+      }
+    }
+
     const disclosure = await ConflictOfInterest.findOne({ nominationId: nomination._id });
     if (!disclosure || disclosure.reviewStatus === "pending") {
       return res.status(409).json({ error: "COI_REVIEW_REQUIRED", message: "A conflict-of-interest declaration must be reviewed before an appointment decision." });
@@ -388,7 +458,8 @@ router.post("/nominations/:id/decision", requireRole("reviewer", "admin"), valid
       outcome: status,
       affectedUserId: updated.userId,
       decidedBy: req.user._id,
-      appealOpen: true
+      decisionMethod: decisionCheck.method,
+      ...(await getAppealSettings(updated.communityKey))
     });
     await recordAudit({
       actorId: req.user._id,
@@ -427,6 +498,15 @@ router.post("/nominations/:id/end-term", validateBody(nominationEndSchema), asyn
     }
 
     const status = isNominee ? "resigned" : "term-ended";
+    const policy = await getActiveCommunityConfiguration(nomination.communityKey);
+    const decisionCheck = validateDecisionMethod(policy, req.validatedBody.decisionMethod);
+    if (!decisionCheck.valid) {
+      return res.status(400).json({ error: decisionCheck.error, message: decisionCheck.message });
+    }
+    const currentAppealSettings = await getAppealSettings(nomination.communityKey);
+    const appealSettings = isNominee
+      ? { ...currentAppealSettings, appealOpen: false, appealDeadline: null }
+      : currentAppealSettings;
     const updated = await RepresentativeNomination.findOneAndUpdate(
       { _id: nomination._id, status: "appointed" },
       {
@@ -452,7 +532,8 @@ router.post("/nominations/:id/end-term", validateBody(nominationEndSchema), asyn
       outcome: status,
       affectedUserId: updated.userId,
       decidedBy: req.user._id,
-      appealOpen: !isNominee
+      decisionMethod: decisionCheck.method,
+      ...appealSettings
     });
     await recordAudit({
       actorId: req.user._id,
@@ -565,6 +646,12 @@ router.post("/conflicts/:id/review", requireRole("reviewer", "admin"), validateB
     if (!disclosure.hasConflict && req.validatedBody.status !== "cleared") {
       return res.status(400).json({ error: "INVALID_REVIEW_STATUS", message: "A no-conflict declaration can only be marked cleared." });
     }
+    const communityKey = disclosure.communityName.trim().toLocaleLowerCase();
+    const policy = await getActiveCommunityConfiguration(communityKey);
+    const decisionCheck = validateDecisionMethod(policy, req.validatedBody.decisionMethod);
+    if (!decisionCheck.valid) {
+      return res.status(400).json({ error: decisionCheck.error, message: decisionCheck.message });
+    }
 
     const updated = await ConflictOfInterest.findOneAndUpdate(
       { _id: disclosure._id, reviewStatus: "pending" },
@@ -583,7 +670,8 @@ router.post("/conflicts/:id/review", requireRole("reviewer", "admin"), validateB
       outcome: updated.reviewStatus,
       affectedUserId: updated.userId,
       decidedBy: req.user._id,
-      appealOpen: true
+      decisionMethod: decisionCheck.method,
+      ...(await getAppealSettings(communityKey))
     });
     await recordAudit({
       actorId: req.user._id,
@@ -701,6 +789,13 @@ router.post("/appeals/:id/review", requireRole("reviewer", "admin"), validateBod
     }
 
     const values = req.validatedBody;
+    const originalCommunityKey = original.communityName.trim().toLocaleLowerCase();
+    const originalPolicy = await getActiveCommunityConfiguration(originalCommunityKey);
+    const appealDecisionContext = await getAppealSettings(originalCommunityKey);
+    const decisionCheck = validateDecisionMethod(originalPolicy, values.decisionMethod);
+    if (!decisionCheck.valid) {
+      return res.status(400).json({ error: decisionCheck.error, message: decisionCheck.message });
+    }
     const updated = await GovernanceAppeal.findOneAndUpdate(
       { _id: appeal._id, status: "submitted" },
       {
@@ -733,6 +828,8 @@ router.post("/appeals/:id/review", requireRole("reviewer", "admin"), validateBod
       outcome: values.status,
       affectedUserId: updated.submittedBy,
       decidedBy: req.user._id,
+      decisionMethod: decisionCheck.method,
+      policyVersion: appealDecisionContext.policyVersion,
       appealOpen: false
     });
     await recordAudit({

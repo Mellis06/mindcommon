@@ -278,3 +278,80 @@ No appeal deadline is imposed unless a future community-approved policy sets one
 ## Governance caveats
 
 This module does not verify community identity, membership eligibility, lived experience, organisational authority, or representative legitimacy. It does not conduct elections or assign formal powers to representatives. Communities must define their own selection and accountability procedures through co-design. Do not use real personal or mental-health data in this prototype.
+
+
+## Community governance policy API (v0.7)
+
+All endpoints require authentication and a completed required password change.
+
+### Read published policies
+
+- \`GET /api/community-policies\` — returns community policy records visible to signed-in users, including the active configuration, active version, version history, and any pending proposal. Published rules can be read before a person requests membership.
+
+### Submit a policy proposal
+
+- \`POST /api/community-policies\` — requires an active membership in the named community.
+- Body shape:
+
+\`\`\`json
+{
+  "communityName": "Advocate Group",
+  "rationale": "Why this policy is needed and how it was developed by the community.",
+  "configuration": {
+    "membership": {
+      "approvalRequired": true,
+      "allowedParticipationTypes": ["community-member", "community-worker"],
+      "eligibilityStatement": "Published eligibility criteria for this community."
+    },
+    "representation": {
+      "allowedSelectionMethods": ["community-defined", "consensus"],
+      "selfNominationAllowed": true,
+      "termRequired": false,
+      "minimumTermMonths": null,
+      "maximumTermMonths": null
+    },
+    "decisionMaking": {
+      "allowedMethods": ["deliberation", "consensus"],
+      "processDescription": "How decisions are discussed and recorded."
+    },
+    "conflicts": {
+      "declarationRequired": true,
+      "independentReviewRequired": true
+    },
+    "appeals": {
+      "enabled": true,
+      "windowDays": 30
+    }
+  }
+}
+\`\`\`
+
+The configuration is validated strictly. At least one participation type, selection method, and decision method must be selected. Term minimums cannot exceed maximums. If appeals are disabled, \`windowDays\` must be null. The two conflict safeguards must both remain true.
+
+### Activate a policy
+
+- \`POST /api/community-policies/:id/activate\` — reviewer/admin only; the reviewer must be different from the proposer.
+- Body: \`{ adoptionMethod, decisionMethod, adoptionSummary }\`.
+- Adoption methods: \`community-deliberation | consensus | election | appointment | other\`.
+- The adoption summary is published in the decision register. The active policy update is conditional on the version against which the proposal was drafted, preventing a stale proposal from overwriting a newer version.
+
+### Reject or withdraw a proposal
+
+- \`POST /api/community-policies/:id/reject\` — reviewer/admin only, and cannot be performed by the proposer; body: \`{ note, publicSummary, decisionMethod }\`.
+- \`POST /api/community-policies/:id/cancel\` — the proposer may withdraw their own pending proposal.
+
+Rejected and withdrawn proposals are preserved in proposal history. They do not change the active policy.
+
+### What the active policy enforces
+
+- Membership requests are checked against the allowed participation types. If approval is required, the request remains pending; otherwise it becomes active under the published policy.
+- Self-nomination is blocked when disabled. A nominated representative's selection method must be allowed.
+- Appointment term dates are required when the policy requires terms or defines a minimum/maximum duration. Duration limits are checked on the server.
+- Decision methods are checked against the active policy for membership review, nomination decisions, conflict review, appointment end/resignation, and appeal adjudication.
+- Appeal settings are copied to each new governance decision. An enabled appeal window sets a deadline; null means no fixed deadline. When appeals are disabled, new decisions are not appealable through this workflow.
+
+### Versioning and safeguards
+
+Each formal governance decision records the policy version in effect. Policy changes apply to future actions and do not silently rewrite past decisions. When no policy has been activated, the v0.6 prototype defaults remain in effect.
+
+The eligibility statement and described decision process are community-published text. They are not automated verification of identity, membership eligibility, consensus, election results, or authority. Conflict-of-interest declaration and independent review remain required and cannot be disabled by policy configuration.

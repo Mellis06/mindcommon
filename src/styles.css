@@ -94,3 +94,36 @@
 .term-date-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .term-date-fields>div{min-width:0}
 @media(max-width:600px){.term-date-fields{grid-template-columns:1fr}}
+
+
+/* Versioned community governance policies */
+.policy-card,.published-policy-summary{background:#fff;border:1px solid #e1e9ef;border-radius:12px;padding:18px 20px;margin:0 0 12px}
+.policy-card h3,.published-policy-summary h3{font-size:14px;color:#1a2b40;margin:6px 0 4px}
+.policy-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:14px 0}
+.policy-facts>div{border-bottom:1px solid #edf1f4;padding:8px 0;min-width:0}
+.policy-facts dt{font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#8795a5;margin-bottom:5px}
+.policy-facts dd{margin:0;font-size:11px;line-height:1.55;color:#42566c;overflow-wrap:anywhere}
+.policy-eligibility{font-size:11px;line-height:1.6;color:#536a80;padding:11px 13px;background:#f7fafb;border-radius:8px}
+.policy-safeguard{border-left:3px solid #79bca7;background:#f0f8f5;border-radius:0 8px 8px 0;padding:12px 14px;margin:12px 0;font-size:11px;line-height:1.6;color:#426c60}
+.policy-safeguard p{margin:5px 0 0}
+.policy-pending{border-top:1px solid #e7edf2;margin-top:15px;padding-top:15px}
+.policy-pending form,.policy-activation-form,.policy-rejection-form{display:grid;gap:9px;border:1px solid #e7edf2;background:#fbfcfd;border-radius:9px;padding:14px;margin-top:12px}
+.policy-pending form label{font-size:11px;font-weight:700;color:#425268}
+.policy-pending form select,.policy-pending form textarea{width:100%;border:1px solid #dce5eb;border-radius:8px;background:#fff;padding:10px 12px;color:#1d3045;font-size:12px;line-height:1.5}
+.policy-rejection-form{background:#fff9f7;border-color:#f0dcd7}
+.policy-check-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.policy-check{display:flex;gap:8px;align-items:flex-start;font-size:11px;color:#4d6177;line-height:1.45}
+.policy-check input{margin-top:2px;flex-shrink:0}
+.policy-history{border-top:1px solid #e7edf2;margin-top:15px;padding-top:12px}
+.policy-history summary{cursor:pointer;color:#42566c;font-size:11px;font-weight:750}
+.policy-history-entry{padding:11px 0;border-bottom:1px solid #edf1f4;font-size:11px}
+.policy-history-entry strong{display:block;color:#1d3045;margin-bottom:4px;text-transform:capitalize}
+.policy-history-entry span{color:#8392a2;font-size:10px}
+.policy-history-entry p{color:#5a6d80;line-height:1.55;margin:7px 0 0}
+.published-policy-summary>p{font-size:11px;line-height:1.6;color:#5a6d80;margin:7px 0}
+@media(max-width:700px){
+  .policy-facts{grid-template-columns:1fr}
+  .policy-check-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .policy-card,.published-policy-summary{padding:14px}
+}
+@media(max-width:460px){.policy-check-grid{grid-template-columns:1fr}}
