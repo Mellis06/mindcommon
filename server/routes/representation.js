@@ -240,7 +240,7 @@ router.get("/nominations", async (req, res, next) => {
         status: nomination.status,
         termStart: nomination.termStart || null,
         termEnd: nomination.termEnd || null,
-        decisionNote: nomination.decisionNote || "",
+        decisionNote: isModerator(req.user) ? (nomination.decisionNote || "") : (nomination.decisionPublicSummary || ""),
         createdAt: nomination.createdAt,
         nomineeName: nomination.userId ? nomination.userId.name : "Member",
         isMine: nomination.userId && nomination.userId._id.toString() === req.user._id.toString()
@@ -359,6 +359,7 @@ router.post("/nominations/:id/decision", requireRole("reviewer", "admin"), valid
         $set: {
           status,
           decisionNote: note,
+          decisionPublicSummary: req.validatedBody.publicSummary,
           decidedBy: req.user._id,
           decidedAt: new Date(),
           termStart: termStart || undefined,
