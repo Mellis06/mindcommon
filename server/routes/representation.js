@@ -493,6 +493,11 @@ router.post("/nominations/:id/end-term", validateBody(nominationEndSchema), asyn
     }
 
     const status = isNominee ? "resigned" : "term-ended";
+    const policy = await getActiveCommunityConfiguration(nomination.communityKey);
+    const decisionCheck = validateDecisionMethod(policy, req.validatedBody.decisionMethod);
+    if (!decisionCheck.valid) {
+      return res.status(400).json({ error: decisionCheck.error, message: decisionCheck.message });
+    }
     const appealSettings = isNominee
       ? { appealOpen: false, appealDeadline: null }
       : await getAppealSettings(nomination.communityKey);
@@ -521,6 +526,7 @@ router.post("/nominations/:id/end-term", validateBody(nominationEndSchema), asyn
       outcome: status,
       affectedUserId: updated.userId,
       decidedBy: req.user._id,
+      decisionMethod: decisionCheck.method,
       ...appealSettings
     });
     await recordAudit({
