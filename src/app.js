@@ -402,6 +402,187 @@
       (cards || '<div class="panel empty-panel">No community proposals yet. Start the first discussion using the form above.</div>');
   }
 
+  function viewRepresentation() {
+    const moderator = ["reviewer", "admin"].includes(state.user.role);
+    const participationLabels = {
+      "community-member": "Community member",
+      "community-worker": "Community worker",
+      "community-organisation": "Community organisation",
+      "civil-society": "Civil society",
+      researcher: "Researcher",
+      other: "Other"
+    };
+    const methodLabels = {
+      "community-defined": "Community-defined process",
+      "open-call": "Open call",
+      consensus: "Consensus",
+      election: "Election",
+      appointment: "Appointment",
+      other: "Other"
+    };
+    const conflictLabels = {
+      financial: "Financial",
+      professional: "Professional",
+      organisational: "Organisational",
+      "personal-relationship": "Personal relationship",
+      other: "Other"
+    };
+
+    const nominationByMembership = new Map();
+    state.nominations.filter(item => item.isMine).forEach(item => nominationByMembership.set(item.membershipId, item));
+    const membershipRows = state.memberships.map(membership => {
+      const mine = membership.user && membership.user.name ? " · " + escapeHtml(membership.user.name) : "";
+      const review = membership.reviewNote
+        ? '<p class="record-note">' + escapeHtml(membership.reviewNote) + '</p>'
+        : "";
+      const actions = moderator && membership.status === "pending"
+        ? '<form class="record-review-form" data-membership-review="' + escapeHtml(membership.id) + '">' +
+          '<label>Decision</label><select name="status"><option value="active">Approve membership</option><option value="rejected">Reject membership</option></select>' +
+          '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record the internal review rationale."></textarea>' +
+          '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write a short reason suitable for the decision register. Do not include personal details."></textarea>' +
+          '<button class="btn" type="submit">Record membership decision</button></form>'
+        : (!moderator && ["pending", "active"].includes(membership.status)
+          ? '<button class="btn secondary" type="button" data-leave-membership="' + escapeHtml(membership.id) + '">Leave community</button>'
+          : "");
+      const nomination = membership.status === "active" && membership.user && String(membership.user._id || "") === String(state.user.id)
+        ? nominationByMembership.get(membership.id)
+        : null;
+      const nominationForm = membership.status === "active" && (!nomination || ["not-appointed", "withdrawn"].includes(nomination.status))
+        ? '<form class="nomination-form" data-nomination-membership="' + escapeHtml(membership.id) + '">' +
+          '<strong>Self-nominate for a representative role</strong>' +
+          '<label>Role title</label><input name="roleTitle" minlength="3" maxlength="120" required placeholder="e.g. Community data representative">' +
+          '<label>Proposed mandate</label><textarea name="mandate" minlength="30" maxlength="1000" rows="3" required placeholder="Describe the responsibilities, scope and limits of the proposed role."></textarea>' +
+          '<label>How did the community select or propose this process?</label><select name="selectionMethod" required>' +
+          '<option value="community-defined">Community-defined process</option><option value="open-call">Open call</option><option value="consensus">Consensus</option><option value="election">Election</option><option value="appointment">Appointment</option><option value="other">Other</option></select>' +
+          '<label>Describe the process used or proposed</label><textarea name="selectionDescription" minlength="20" maxlength="600" rows="2" required placeholder="Explain who participated and how the process was agreed."></textarea>' +
+          '<button class="btn" type="submit">Submit self-nomination</button></form>'
+        : "";
+
+      return '<article class="membership-card"><div class="record-head"><div><h3>' + escapeHtml(membership.communityName) + '</h3><small>' +
+        escapeHtml(participationLabels[membership.participationType] || membership.participationType) + mine +
+        ' · Requested ' + escapeHtml(formatDate(membership.createdAt)) + '</small></div>' + statusPill(membership.status) +
+        '</div><p class="record-description">' + escapeHtml(membership.reason) + '</p>' + review + actions + nominationForm + '</article>';
+    }).join("");
+
+    const nominationCards = state.nominations.map(nomination => {
+      const declaration = state.conflictDeclarations.find(item => item.nominationId === nomination.id);
+      const conflictForm = nomination.isMine && nomination.status === "submitted" && (!declaration || declaration.reviewStatus === "pending")
+        ? '<form class="conflict-declaration-form" data-conflict-nomination="' + escapeHtml(nomination.id) + '">' +
+          '<strong>Conflict-of-interest declaration</strong><p class="field-hint">Declare whether you have any interest that could affect, or appear to affect, this proposed mandate. Do not disclose unrelated private information.</p>' +
+          '<label><input type="checkbox" name="hasConflict" value="yes"> I have a potential conflict to declare</label>' +
+          '<div class="conflict-detail-fields">' +
+          '<label>Type of potential conflict</label><select name="category"><option value="">Choose a category</option><option value="financial">Financial</option><option value="professional">Professional</option><option value="organisational">Organisational</option><option value="personal-relationship">Personal relationship</option><option value="other">Other</option></select>' +
+          '<label>Describe the relevant interest</label><textarea name="description" rows="2" maxlength="1000" placeholder="Explain only the interest relevant to this mandate."></textarea>' +
+          '<label>Proposed management approach</label><textarea name="mitigationPlan" rows="2" maxlength="800" placeholder="Explain how the interest could be managed."></textarea></div>' +
+          '<button class="btn" type="submit">' + (declaration ? "Update declaration" : "Submit declaration") + '</button></form>'
+        : "";
+
+      const disclosureStatus = declaration
+        ? '<div class="record-note">Conflict declaration: ' + statusPill(declaration.reviewStatus) +
+          (declaration.reviewNote ? '<p>' + escapeHtml(declaration.reviewNote) + '</p>' : '') + '</div>'
+        : (nomination.isMine && nomination.status === "submitted" ? '<p class="field-hint">A conflict-of-interest declaration is required before an appointment can be considered.</p>' : "");
+
+      const coiReviewForm = moderator && declaration && declaration.reviewStatus === "pending"
+        ? '<form class="conflict-review-form" data-conflict-review="' + escapeHtml(declaration.id) + '">' +
+          '<label>Conflict review outcome</label><select name="status"><option value="cleared">Cleared</option><option value="mitigation-agreed">Mitigation agreed</option><option value="recusal-required">Recusal required</option></select>' +
+          '<label>Review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record how the declaration was assessed. This note is restricted to the candidate and authorised reviewers."></textarea>' +
+          '<button class="btn secondary" type="submit">Review declaration</button></form>'
+        : "";
+
+      const canDecide = moderator && nomination.status === "submitted" && declaration &&
+        ["cleared", "mitigation-agreed", "recusal-required"].includes(declaration.reviewStatus) &&
+        (!nomination.isMine) && declaration.reviewStatus !== "pending";
+      const nominationDecisionForm = canDecide
+        ? '<form class="nomination-decision-form" data-nomination-decision="' + escapeHtml(nomination.id) + '">' +
+          '<label>Representative decision</label><select name="status"><option value="appointed">Record appointment</option><option value="not-appointed">Do not appoint</option></select>' +
+          '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record the reviewer rationale."></textarea>' +
+          '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write the reason for the public decision register."></textarea>' +
+          '<button class="btn" type="submit">Record representative decision</button></form>'
+        : "";
+
+      const withdraw = nomination.isMine && nomination.status === "submitted"
+        ? '<button class="btn secondary" type="button" data-withdraw-nomination="' + escapeHtml(nomination.id) + '">Withdraw nomination</button>'
+        : "";
+
+      return '<article class="nomination-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(nomination.communityName) +
+        '</span><h3>' + escapeHtml(nomination.roleTitle) + '</h3><small>Candidate: ' + escapeHtml(nomination.nomineeName) +
+        ' · ' + escapeHtml(methodLabels[nomination.selectionMethod] || nomination.selectionMethod) + '</small></div>' +
+        statusPill(nomination.status) + '</div><p class="record-description">' + escapeHtml(nomination.mandate) +
+        '</p><p class="field-hint">Selection process: ' + escapeHtml(nomination.selectionDescription) + '</p>' +
+        (nomination.decisionNote ? '<p class="record-note">' + escapeHtml(nomination.decisionNote) + '</p>' : '') +
+        disclosureStatus + conflictForm + coiReviewForm + nominationDecisionForm + withdraw + '</article>';
+    }).join("");
+
+    const memberWarnings = '<div class="governance-disclaimer"><strong>Membership and representation are not automatically verified by this software.</strong><p>Community names and participation types are self-declared. An active membership is an application record, not proof of identity or lived experience. A recorded appointment does not establish community-wide legitimacy. Each community must define its own fair selection and accountability process.</p></div>';
+
+    const membershipForm = '<section class="panel"><form id="membership-form" class="form-grid">' +
+      '<div><label for="community-name">Community or group name</label><input id="community-name" name="communityName" minlength="3" maxlength="120" required placeholder="Name used by your community"></div>' +
+      '<div><label for="participation-type">How are you participating?</label><select id="participation-type" name="participationType" required><option value="community-member">Community member</option><option value="community-worker">Community worker</option><option value="community-organisation">Community organisation</option><option value="civil-society">Civil society</option><option value="researcher">Researcher</option><option value="other">Other</option></select></div>' +
+      '<div class="span-2"><label for="membership-reason">Why would you like to participate?</label><textarea id="membership-reason" name="reason" rows="3" minlength="20" maxlength="500" required placeholder="Describe your interest in participating. Do not disclose health status or private case details."></textarea></div>' +
+      '<div class="span-2 form-footer"><p class="field-hint">Membership requests require administrator review. Do not include mental-health information or identity documents.</p><button class="btn" type="submit">Request membership</button></div>' +
+      '</form></section>';
+
+    return memberWarnings +
+      '<div class="section-head"><div><h2>Community membership</h2><p>Request membership in a community group and track its review status.</p></div><button type="button" class="btn secondary" data-action="refresh-representation">Refresh records</button></div>' +
+      membershipForm +
+      '<div class="section-head"><div><h2>Membership records</h2><p>' + state.memberships.length + ' membership record(s) visible to your account.</p></div></div>' +
+      (membershipRows || '<div class="panel empty-panel">No membership requests yet.</div>') +
+      '<div class="section-head"><div><h2>Representative nominations and appointments</h2><p>Self-nomination requires an active membership and a reviewed conflict-of-interest declaration.</p></div></div>' +
+      (nominationCards || '<div class="panel empty-panel">No nominations are currently visible to your account.</div>') +
+      '<div class="governance-disclaimer"><strong>Conflict disclosures are restricted.</strong><p>Only the person making a declaration and authorised reviewers/admins can see its details. A reviewer cannot review their own declaration. Appointment requires a reviewed declaration; a recusal-required outcome blocks appointment under the current mandate.</p></div>';
+  }
+
+  function viewDecisions() {
+    const appealByDecision = new Map(state.governanceAppeals.map(appeal => [appeal.decisionId, appeal]));
+    const decisions = state.governanceDecisions.map(decision => {
+      const appeal = appealByDecision.get(decision.id);
+      const appealForm = decision.canAppeal && !appeal
+        ? '<form class="appeal-form" data-appeal-decision="' + escapeHtml(decision.id) + '">' +
+          '<strong>Appeal this decision</strong><label>Grounds</label><select name="grounds" required><option value="procedural">Procedural concern</option><option value="new-information">New information</option><option value="conflict-of-interest">Conflict of interest</option><option value="representation">Representation concern</option><option value="other">Other</option></select>' +
+          '<label>Explain your appeal</label><textarea name="statement" rows="3" minlength="30" maxlength="1500" required placeholder="Explain what you believe should be reconsidered and why."></textarea>' +
+          '<label>What outcome are you requesting?</label><textarea name="requestedOutcome" rows="2" minlength="20" maxlength="500" required placeholder="Describe the review or remedy you are requesting."></textarea>' +
+          '<button class="btn" type="submit">Submit appeal</button></form>'
+        : (appeal
+          ? '<p class="record-note">Your appeal status: ' + statusPill(appeal.status) + '</p>'
+          : "");
+
+      return '<article class="decision-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(decision.reference) +
+        ' · ' + escapeHtml(decision.communityName) + '</span><h3>' + escapeHtml(decision.title) + '</h3><small>' +
+        escapeHtml(formatDate(decision.decidedAt)) + ' · Recorded by ' + escapeHtml(decision.decidingRole || "moderator") +
+        '</small></div>' + statusPill(decision.outcome) + '</div><p class="record-description">' +
+        escapeHtml(decision.publicSummary) + '</p>' +
+        (decision.appealDeadline ? '<p class="field-hint">Appeal deadline: ' + escapeHtml(formatDate(decision.appealDeadline)) + '</p>' : '') +
+        (decision.canAppeal ? '<p class="field-hint">You are recorded as the affected party for this decision.</p>' : '') +
+        appealForm + '</article>';
+    }).join("");
+
+    const appealCards = state.governanceAppeals.map(appeal => {
+      const reviewForm = ["reviewer", "admin"].includes(state.user.role) && appeal.status === "submitted"
+        ? '<form class="appeal-review-form" data-appeal-review="' + escapeHtml(appeal.id) + '">' +
+          '<label>Appeal outcome</label><select name="status"><option value="upheld">Original decision upheld</option><option value="varied">Decision varied</option><option value="dismissed">Appeal dismissed</option></select>' +
+          '<label>Review reason</label><textarea name="note" rows="2" minlength="20" maxlength="800" required placeholder="Explain the appeal outcome."></textarea>' +
+          '<label>Implementation action (required if varied)</label><textarea name="implementationNote" rows="2" maxlength="800" placeholder="Describe the follow-up action if the original decision is varied."></textarea>' +
+          '<button class="btn" type="submit">Record appeal outcome</button></form>'
+        : "";
+      return '<article class="appeal-card"><div class="record-head"><div><span class="eyebrow">' +
+        escapeHtml(appeal.communityName || "Community appeal") + '</span><h3>' + escapeHtml(appeal.decisionTitle) +
+        '</h3><small>Submitted by ' + escapeHtml(appeal.submittedByName) + ' · ' + escapeHtml(formatDate(appeal.createdAt)) +
+        '</small></div>' + statusPill(appeal.status) + '</div><p><strong>Grounds:</strong> ' + escapeHtml(appeal.grounds) +
+        '</p><p class="record-description">' + escapeHtml(appeal.statement) + '</p><p><strong>Requested outcome:</strong> ' +
+        escapeHtml(appeal.requestedOutcome) + '</p>' +
+        (appeal.reviewNote ? '<p class="record-note"><strong>Review outcome:</strong> ' + escapeHtml(appeal.reviewNote) + '</p>' : '') +
+        (appeal.implementationNote ? '<p class="record-note"><strong>Follow-up:</strong> ' + escapeHtml(appeal.implementationNote) + '</p>' : '') +
+        reviewForm + '</article>';
+    }).join("");
+
+    return '<div class="governance-disclaimer"><strong>Decision register</strong><p>This register shows recorded governance outcomes and public summaries. The software does not decide whether a process was legitimate. Appeal eligibility is limited to the account recorded as directly affected by a decision. Reviewers cannot adjudicate decisions they made themselves.</p></div>' +
+      '<div class="section-head"><div><h2>Formal decision register</h2><p>' + state.governanceDecisions.length + ' decision record(s), newest first.</p></div><button type="button" class="btn secondary" data-action="refresh-representation">Refresh register</button></div>' +
+      (decisions || '<div class="panel empty-panel">No formal decisions have been recorded yet.</div>') +
+      '<div class="section-head"><div><h2>Appeals</h2><p>Submit an appeal where you are recorded as directly affected, or review appeals if you are an authorised reviewer.</p></div></div>' +
+      (appealCards || '<div class="panel empty-panel">No appeals are currently visible to your account.</div>') +
+      '<div class="callout"><p>A varied appeal outcome is added as a new decision record with a documented implementation action. This prototype does not automatically change the underlying membership or appointment record; an authorised administrator must carry out and verify the recorded follow-up.</p></div>';
+  }
+
   function viewUsers() {
     const rows = state.adminUsers.map(user => {
       const isSelf = String(user.id) === String(state.user.id);
@@ -452,6 +633,8 @@
     requests: { title: "Access requests", render: viewRequests },
     audit: { title: "Audit trail", render: viewAudit },
     community: { title: "Community governance", render: viewCommunity },
+    representation: { title: "Community representation", render: viewRepresentation },
+    decisions: { title: "Decision register & appeals", render: viewDecisions },
     users: { title: "User management", render: viewUsers },
     "change-password": { title: "Change password", render: viewChangePassword }
   };
