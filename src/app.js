@@ -38,6 +38,12 @@
     operationsMembers: [],
     operationsAttendance: {},
     operationsReport: null,
+    researchProposals: [],
+    researchGrants: [],
+    researchUsageReports: [],
+    researchBenefitCommitments: [],
+    researchCommunityKey: "",
+    researchReport: null,
     adminUsers: [],
     adminPagination: { page: 1, pages: 1, total: 0, limit: 25 },
     adminSearch: "",
@@ -195,7 +201,11 @@
       api("/community-policies"),
       api("/operations/meetings"),
       api("/operations/resolutions"),
-      api("/operations/actions")
+      api("/operations/actions"),
+      api("/research/proposals"),
+      api("/research/grants"),
+      api("/research/usage-reports"),
+      api("/research/benefit-commitments")
     ]);
     state.consents = Array.isArray(results[0] && results[0].records) ? results[0].records : [];
     state.requests = Array.isArray(results[1] && results[1].requests) ? results[1].requests : [];
@@ -210,6 +220,10 @@
     state.operationsMeetings = Array.isArray(results[10] && results[10].meetings) ? results[10].meetings : [];
     state.operationsResolutions = Array.isArray(results[11] && results[11].resolutions) ? results[11].resolutions : [];
     state.operationsActions = Array.isArray(results[12] && results[12].actions) ? results[12].actions : [];
+    state.researchProposals = Array.isArray(results[13] && results[13].proposals) ? results[13].proposals : [];
+    state.researchGrants = Array.isArray(results[14] && results[14].grants) ? results[14].grants : [];
+    state.researchUsageReports = Array.isArray(results[15] && results[15].reports) ? results[15].reports : [];
+    state.researchBenefitCommitments = Array.isArray(results[16] && results[16].commitments) ? results[16].commitments : [];
   }
 
   function statusPill(status) {
