@@ -78,6 +78,7 @@ router.get("/memberships", async (req, res, next) => {
         id: membership._id.toString(),
         user: membership.userId ? { name: membership.userId.name, role: membership.userId.role } : null,
         communityName: membership.communityName,
+        communityKey: membership.communityKey,
         participationType: membership.participationType,
         reason: membership.reason,
         status: membership.status,
