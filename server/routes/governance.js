@@ -165,9 +165,17 @@ router.post("/proposals/:id/responses", validateBody(governanceResponseSchema), 
       return res.status(400).json({ error: "INVALID_ID", message: "The proposal ID is invalid." });
     }
 
-    const proposal = await GovernanceProposal.findById(req.params.id).select("_id status");
-    if (!proposal) return res.status(404).json({ error: "PROPOSAL_NOT_FOUND", message: "The proposal was not found." });
-    if (proposal.status !== "open") {
+    // Atomically claim that the proposal is still open. If a moderator closes first,
+    // this conditional update fails; if this update wins first, the response is ordered
+    // before the closure in the proposal document's write history.
+    const proposal = await GovernanceProposal.findOneAndUpdate(
+      { _id: req.params.id, status: "open" },
+      { $inc: { feedbackRevision: 1 } },
+      { new: true }
+    ).select("_id status");
+    if (!proposal) {
+      const exists = await GovernanceProposal.exists({ _id: req.params.id });
+      if (!exists) return res.status(404).json({ error: "PROPOSAL_NOT_FOUND", message: "The proposal was not found." });
       return res.status(409).json({ error: "PROPOSAL_CLOSED", message: "This discussion is closed and no longer accepts feedback." });
     }
 
