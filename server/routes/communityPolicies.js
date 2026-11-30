@@ -33,6 +33,7 @@ function publicPolicy(policy, userId) {
     history: (policy.history || []).map((entry) => ({
       version: entry.version,
       rationale: entry.rationale,
+      configuration: entry.configuration,
       adoptionMethod: entry.adoptionMethod,
       decisionMethod: entry.decisionMethod,
       adoptionSummary: entry.adoptionSummary,
@@ -41,6 +42,7 @@ function publicPolicy(policy, userId) {
     pendingProposal: pending ? {
       id: pending._id.toString(),
       rationale: pending.rationale,
+      configuration: pending.configuration,
       baseVersion: pending.baseVersion,
       proposedAt: pending.proposedAt,
       proposedByMe: pending.proposedBy.toString() === userId.toString()
