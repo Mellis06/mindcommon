@@ -87,7 +87,8 @@ async function countEligibleConsents(protocol, categories) {
     record.purpose === protocol.purpose &&
     record.scope === "synthetic-demo" &&
     categories.every((category) => record.dataCategories.includes(category))
-  ).map((record) => record.userId);
+  ).filter((record) => record.userId.toString() !== protocol.submittedBy.toString())
+    .map((record) => record.userId);
 
   if (!eligibleIds.length) return 0;
 
@@ -422,6 +423,9 @@ router.post("/protocols/:id/consent", validateBody(researchConsentSchema), async
 
     const values = req.validatedBody;
     const latest = await getMyLatestProtocolConsent(protocol._id, req.user._id);
+    if (values.status === "granted" && protocol.submittedBy.toString() === req.user._id.toString()) {
+      return res.status(403).json({ error: "PROTOCOL_APPLICANT_NOT_PARTICIPANT", message: "The protocol applicant is excluded from the participant consent count for their own study." });
+    }
     if (values.status === "granted") {
       if (protocol.status !== "approved") {
         return res.status(409).json({ error: "PROTOCOL_NOT_APPROVED", message: "You can only grant protocol-specific consent after the research protocol is approved." });
