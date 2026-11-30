@@ -175,6 +175,13 @@ router.post("/memberships/:id/review", requireRole("admin"), validateBody(member
   try {
     if (!validId(req.params.id)) return res.status(400).json({ error: "INVALID_ID", message: "The membership ID is invalid." });
     const { status, note } = req.validatedBody;
+    const currentMembership = await CommunityMembership.findById(req.params.id).select("userId status");
+    if (!currentMembership || currentMembership.status !== "pending") {
+      return res.status(409).json({ error: "MEMBERSHIP_REVIEW_CONFLICT", message: "The membership is missing or has already been reviewed." });
+    }
+    if (currentMembership.userId.toString() === req.user._id.toString()) {
+      return res.status(403).json({ error: "SELF_REVIEW_BLOCKED", message: "You cannot approve or reject your own membership request." });
+    }
     const membership = await CommunityMembership.findOneAndUpdate(
       { _id: req.params.id, status: "pending" },
       { $set: { status, reviewedBy: req.user._id, reviewNote: note, reviewedAt: new Date() } },
