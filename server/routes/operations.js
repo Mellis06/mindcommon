@@ -96,7 +96,8 @@ function safeMeeting(meeting, counts, creatorName, currentUserId) {
     status: meeting.status,
     policyVersion: Number(meeting.policyVersion || 0),
     createdByName: creatorName || "Community member",
-    createdByMe: Boolean(meeting.createdBy && currentUserId && meeting.createdBy.toString() === currentUserId.toString()),
+    createdByMe: Boolean(meeting.createdBy && currentUserId &&
+      (meeting.createdBy._id || meeting.createdBy).toString() === currentUserId.toString()),
     scheduledAt: meeting.scheduledAt || null,
     attendanceFinalizedAt: meeting.attendanceFinalizedAt || null,
     minutesSummary: meeting.minutesSummary || "",
