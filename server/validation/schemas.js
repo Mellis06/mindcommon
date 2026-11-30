@@ -129,8 +129,8 @@ const appealSchema = z.object({
 
 const appealReviewSchema = z.object({
   status: z.enum(["upheld", "varied", "dismissed"]),
-  note: z.string().trim().min(20).max(800),
-  implementationNote: z.string().trim().min(20).max(800).optional()
+  note: z.string().trim().min(20).max(450),
+  implementationNote: z.string().trim().min(20).max(450).optional()
 }).strict().superRefine((value, context) => {
   if (value.status === "varied" && (!value.implementationNote || value.implementationNote.length < 20)) {
     context.addIssue({ code: "custom", path: ["implementationNote"], message: "A varied outcome requires a follow-up implementation action." });
