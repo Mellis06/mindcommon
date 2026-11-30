@@ -57,3 +57,45 @@ The governance module separates three concepts:
 This is a deliberation record, not a voting or consent mechanism. Aggregate counts are descriptive only. No proposal status automatically changes a consent record, grants data access, authorises research, or binds a community.
 
 Contributor identity is not included in the individual feedback response returned to reviewers/admins. The database still retains the account reference for uniqueness, moderation integrity, and abuse investigation. This prototype does not yet implement reporting, appeals, moderator assignment, conflict declarations, or a community-defined representative-selection process.
+
+
+## Community representation and accountability module
+
+The v0.6 module separates five records:
+
+1. **Community membership:** a self-requested association with a named community label, reviewed by an administrator. The label and participation type are self-declared and are not verification of identity or authority.
+2. **Representative nomination:** a member with an active membership may self-nominate for a role and document the selection method and proposed mandate. The software supports multiple community-defined methods but does not conduct or mandate elections.
+3. **Conflict-of-interest declaration:** private information associated with a nomination. It is visible to the candidate and authorised reviewers/admins, not ordinary community members or the public decision register.
+4. **Governance decision:** an append-only public-safe record of membership, representative, conflict-review, or appeal outcomes. The record contains a public summary, outcome, decision-maker role, and affected-party linkage kept internal for appeal eligibility.
+5. **Governance appeal:** submitted only by the account recorded as directly affected. The adjudicator cannot be the appellant or original decision-maker. An appeal outcome is recorded as a new decision rather than overwriting the original.
+
+A "varied" appeal outcome records a required follow-up action, but it does not automatically mutate the underlying membership or nomination. An authorised administrator must implement and verify the change separately.
+
+### Trust boundaries
+
+- Member-submitted community names and selection descriptions are unverified.
+- A role/appointment record is not proof of community legitimacy.
+- Conflict disclosure text is sensitive governance information and should remain in the restricted route.
+- The public decision register must use public summaries, not internal review notes or conflict details.
+- Appeal eligibility is determined from the internal affected-account reference, which is never included in the public response.
+
+
+## Community representation and accountability module
+
+The v0.6 module separates five records:
+
+1. **Community membership:** a self-requested association with a named community label, reviewed by an administrator. The label and participation type are self-declared and are not verification of identity or authority.
+2. **Representative nomination:** a member with an active membership may self-nominate for a role and document the selection method and proposed mandate. The software supports multiple community-defined methods but does not conduct or mandate elections. Terms are optional and can be recorded; a representative may resign and an authorised moderator may record an end of appointment.
+3. **Conflict-of-interest declaration:** private information associated with a nomination. It is visible to the candidate and authorised reviewers/admins, not ordinary community members or the public decision register.
+4. **Governance decision:** an append-only public-safe record of membership, representative, conflict-review, or appeal outcomes. The record contains a public summary, outcome, decision-maker role, and affected-party linkage kept internal for appeal eligibility.
+5. **Governance appeal:** submitted only by the account recorded as directly affected. The adjudicator cannot be the appellant or original decision-maker. An appeal outcome is recorded as a new decision rather than overwriting the original.
+
+A "varied" appeal outcome records a required follow-up action, but it does not automatically mutate the underlying membership or nomination. An authorised administrator must implement and verify the change separately.
+
+### Trust boundaries
+
+- Member-submitted community names and selection descriptions are unverified.
+- A role/appointment record is not proof of community legitimacy.
+- Conflict disclosure text is sensitive governance information and should remain in the restricted route.
+- The public decision register must use public summaries, not internal review notes or conflict details.
+- Appeal eligibility is determined from the internal affected-account reference, which is never included in the public response.

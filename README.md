@@ -127,3 +127,52 @@ The Community governance workspace now supports:
 - Reviewer/admin close and reopen actions with a written moderation reason and a visible moderation history.
 
 These responses are deliberative contributions, **not votes**. Counts must not be interpreted as community-wide agreement, consent, ethics approval, or authorisation to use data. Proposals and comments are visible to signed-in accounts; do not include personal, identifying, patient, or mental-health information. The project still requires real community co-design to define representation, appeals, moderation standards, and benefit-sharing rules.
+
+
+## Community representation and accountability (v0.6)
+
+The v0.6 prototype adds:
+- Self-requested community membership records, with administrator review.
+- Self-nomination for a representative role by a member with an active membership.
+- A recorded selection method chosen by the applicant/community (community-defined, open call, consensus, election, appointment, or other). No selection method is imposed by the software.
+- A conflict-of-interest declaration for each nomination. Details are visible only to the candidate and authorised reviewers/admins.
+- Reviewer/admin nomination decisions, with a separate public summary and internal review note.
+- A public-safe decision register with appeal eligibility shown only to the account recorded as directly affected.
+- Appeals and an adjudication record. The original decision remains in the register; an appeal outcome is a subsequent record.
+
+### Governance limitations
+
+Community names and participation types are self-declared. A membership record does not verify identity, lived experience, or organisational authority. A representative appointment record does not prove that a community has endorsed the person or that the selection process was legitimate. Communities must define their own membership, representation, term, selection, and accountability rules.
+
+The current prototype supports self-nomination, not third-party nomination. It does not conduct elections, count votes, select representatives automatically, or grant application-admin permissions to representatives.
+
+Conflict declarations are restricted to the candidate and authorised reviewers/admins. The public decision register contains a generic outcome summary for conflict reviews, not the private declaration.
+
+An appeal may be submitted by the account recorded as directly affected while the decision's appeal window is open. No community-wide appeal time limit is imposed by this prototype. If an appeal outcome is "varied", the follow-up action is recorded but the underlying membership or appointment record is not automatically changed; an authorised administrator must implement and verify it.
+
+These features are workflow scaffolding, not a complete or independently validated community-governance model. Community co-design, safeguarding, representation criteria, conflict-management policy, appeal standards, accessibility, and legal/ethics review remain necessary before any real-world use.
+
+
+## Community representation and accountability (v0.6)
+
+The v0.6 prototype adds:
+- Self-requested community membership records, with administrator review.
+- Self-nomination for a representative role by a member with an active membership.
+- A recorded selection method chosen by the applicant/community (community-defined, open call, consensus, election, appointment, or other). No selection method is imposed by the software.
+- Optional appointment term start/end dates, representative resignation, and moderator-recorded end of appointment.
+- A conflict-of-interest declaration for each nomination. Details are visible only to the candidate and authorised reviewers/admins.
+- Reviewer/admin nomination decisions, with a separate public summary and internal review note.
+- A public-safe decision register with appeal eligibility shown only to the account recorded as directly affected.
+- Appeals and an adjudication record. The original decision remains in the register; an appeal outcome is a subsequent record.
+
+### Governance limitations
+
+Community names and participation types are self-declared. A membership record does not verify identity, lived experience, or organisational authority. A representative appointment record does not prove that a community has endorsed the person or that the selection process was legitimate. Communities must define their own membership, representation, term, selection, and accountability rules.
+
+The current prototype supports self-nomination, not third-party nomination. It does not conduct elections, count votes, select representatives automatically, or grant application-admin permissions to representatives.
+
+Conflict declarations are restricted to the candidate and authorised reviewers/admins. The public decision register contains a generic outcome summary for conflict reviews, not the private declaration.
+
+An appeal may be submitted by the account recorded as directly affected while the decision's appeal window is open. No community-wide appeal time limit is imposed by this prototype. If an appeal outcome is "varied", the follow-up action is recorded but the underlying membership or appointment record is not automatically changed; an authorised administrator must implement and verify it.
+
+These features are workflow scaffolding, not a complete or independently validated community-governance model. Community co-design, safeguarding, representation criteria, conflict-management policy, appeal standards, accessibility, and legal/ethics review remain necessary before any real-world use.

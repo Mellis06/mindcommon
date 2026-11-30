@@ -9,6 +9,7 @@ const accessRequestRoutes = require("./routes/accessRequests");
 const auditRoutes = require("./routes/audit");
 const adminRoutes = require("./routes/admin");
 const governanceRoutes = require("./routes/governance");
+const representationRoutes = require("./routes/representation");
 const { getJwtSecret } = require("./middleware/auth");
 
 function createApp() {
@@ -73,6 +74,7 @@ function createApp() {
   app.use("/api/audit-events", auditRoutes);
   app.use("/api/admin", adminRoutes);
   app.use("/api/governance", governanceRoutes);
+  app.use("/api/representation", representationRoutes);
 
   app.use((req, res) => {
     res.status(404).json({ error: "NOT_FOUND", message: "API route not found." });
