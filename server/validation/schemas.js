@@ -99,8 +99,8 @@ const nominationDecisionSchema = z.object({
   status: z.enum(["appointed", "not-appointed"]),
   note: z.string().trim().min(20).max(600),
   publicSummary: z.string().trim().min(20).max(500),
-  termStart: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
-  termEnd: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional()
+  termStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  termEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
 }).strict().superRefine((value, context) => {
   if (value.termStart && value.termEnd && new Date(value.termEnd) < new Date(value.termStart)) {
     context.addIssue({ code: "custom", path: ["termEnd"], message: "The term end date must be on or after the start date." });
