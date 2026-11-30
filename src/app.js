@@ -1159,7 +1159,8 @@
     const body = {
       status: values.get("status"),
       note: values.get("note"),
-      publicSummary: values.get("publicSummary")
+      publicSummary: values.get("publicSummary"),
+      decisionMethod: values.get("decisionMethod")
     };
     setBusy(form, true);
     try {
@@ -1234,7 +1235,11 @@
 
   async function reviewConflict(form) {
     const values = new FormData(form);
-    const body = { status: values.get("status"), note: values.get("note") };
+    const body = {
+      status: values.get("status"),
+      note: values.get("note"),
+      decisionMethod: values.get("decisionMethod")
+    };
     setBusy(form, true);
     try {
       await api("/representation/conflicts/" + encodeURIComponent(form.dataset.conflictReview) + "/review", { method: "POST", body });
@@ -1251,7 +1256,8 @@
     const body = {
       status: values.get("status"),
       note: values.get("note"),
-      publicSummary: values.get("publicSummary")
+      publicSummary: values.get("publicSummary"),
+      decisionMethod: values.get("decisionMethod")
     };
     setBusy(form, true);
     try {
@@ -1309,7 +1315,8 @@
     const status = values.get("status");
     const body = {
       status,
-      note: values.get("note")
+      note: values.get("note"),
+      decisionMethod: values.get("decisionMethod")
     };
     const implementationNote = String(values.get("implementationNote") || "").trim();
     if (status === "varied") body.implementationNote = implementationNote;
@@ -1322,6 +1329,104 @@
     } finally {
       setBusy(form, false);
     }
+  }
+
+  async function submitCommunityPolicy(form) {
+    const values = new FormData(form);
+    const communityKey = String(values.get("communityKey") || "");
+    const membership = state.memberships.find(item => item.communityKey === communityKey && item.isMine && item.status === "active");
+    if (!membership) {
+      flash("Choose one of your active community memberships.", "error");
+      return;
+    }
+
+    const readNumber = (name) => {
+      const value = String(values.get(name) || "").trim();
+      return value ? Number(value) : null;
+    };
+    const appealsEnabled = values.get("appealsEnabled") === "on";
+    const configuration = {
+      membership: {
+        approvalRequired: values.get("approvalRequired") === "on",
+        allowedParticipationTypes: values.getAll("allowedParticipationTypes"),
+        eligibilityStatement: values.get("eligibilityStatement")
+      },
+      representation: {
+        allowedSelectionMethods: values.getAll("allowedSelectionMethods"),
+        selfNominationAllowed: values.get("selfNominationAllowed") === "on",
+        termRequired: values.get("termRequired") === "on",
+        minimumTermMonths: readNumber("minimumTermMonths"),
+        maximumTermMonths: readNumber("maximumTermMonths")
+      },
+      decisionMaking: {
+        allowedMethods: values.getAll("allowedDecisionMethods"),
+        processDescription: values.get("processDescription")
+      },
+      conflicts: {
+        declarationRequired: true,
+        independentReviewRequired: true
+      },
+      appeals: {
+        enabled: appealsEnabled,
+        windowDays: appealsEnabled ? readNumber("appealWindowDays") : null
+      }
+    };
+    const body = {
+      communityName: membership.communityName,
+      configuration,
+      rationale: values.get("rationale")
+    };
+
+    setBusy(form, true);
+    try {
+      await api("/community-policies", { method: "POST", body });
+      await refreshRepresentation("Community policy proposal submitted for independent review.");
+      state.view = "policies";
+      render();
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function activateCommunityPolicy(form) {
+    const values = new FormData(form);
+    const body = {
+      adoptionMethod: values.get("adoptionMethod"),
+      decisionMethod: values.get("decisionMethod"),
+      adoptionSummary: values.get("adoptionSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/community-policies/" + encodeURIComponent(form.dataset.policyActivate) + "/activate", { method: "POST", body });
+      await refreshRepresentation("A new community policy version is active.");
+      state.view = "policies";
+      render();
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function cancelCommunityPolicy(id) {
+    if (!window.confirm("Withdraw this pending community policy proposal? The active policy version will remain unchanged.")) return;
+    try {
+      await api("/community-policies/" + encodeURIComponent(id) + "/cancel", { method: "POST" });
+      await refreshRepresentation("Pending policy proposal withdrawn.");
+      state.view = "policies";
+      render();
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  function updatePolicyFormForCommunity(select) {
+    const form = select.closest("#community-policy-form");
+    if (!form) return;
+    const policy = state.communityPolicies.find(item => item.communityKey === select.value);
+    populateCommunityPolicyForm(form, policy?.activeConfiguration || defaultCommunityPolicyConfiguration());
   }
 
   async function submitPasswordChange(form) {
