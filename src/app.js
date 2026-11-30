@@ -1161,7 +1161,7 @@
   function viewResearch() {
     const moderator = ["reviewer", "admin"].includes(state.user.role);
     const communityMap = new Map();
-    if (moderator) {
+    if (state.user.role === "admin") {
       state.communityPolicies.forEach(policy => communityMap.set(policy.communityKey, {
         communityKey: policy.communityKey,
         communityName: policy.communityName
@@ -1172,6 +1172,14 @@
         communityKey: membership.communityKey,
         communityName: membership.communityName
       });
+    });
+    state.researchProposals.filter(item => item.submittedByMe).forEach(proposal => {
+      if (!communityMap.has(proposal.communityKey)) {
+        communityMap.set(proposal.communityKey, {
+          communityKey: proposal.communityKey,
+          communityName: proposal.communityName
+        });
+      }
     });
     const communities = Array.from(communityMap.values()).sort((a,b) => a.communityName.localeCompare(b.communityName));
     const selectedKey = communities.some(item => item.communityKey === state.researchCommunityKey)
@@ -1800,10 +1808,13 @@
       state.operationsReport = null;
       return;
     }
-    const [members, report] = await Promise.all([
+    const canViewReport = state.user?.role === "admin" ||
+      state.memberships.some(item => item.communityKey === key && item.status === "active");
+    const requests = [
       api("/operations/members?communityKey=" + encodeURIComponent(key)),
-      api("/operations/reports/" + encodeURIComponent(key))
-    ]);
+      canViewReport ? api("/operations/reports/" + encodeURIComponent(key)) : Promise.resolve({ report: null })
+    ];
+    const [members, report] = await Promise.all(requests);
     state.operationsMembers = Array.isArray(members.members) ? members.members : [];
     state.operationsReport = report.report || null;
   }
@@ -1995,8 +2006,11 @@
     if (state.researchCommunityKey) return state.researchCommunityKey;
     const membership = state.memberships.find(item => item.status === "active");
     if (membership) return membership.communityKey;
-    const moderator = ["reviewer", "admin"].includes(state.user?.role);
-    return moderator && state.communityPolicies.length ? state.communityPolicies[0].communityKey : "";
+    const ownProposal = state.researchProposals.find(item => item.submittedByMe);
+    if (ownProposal) return ownProposal.communityKey;
+    return state.user?.role === "admin" && state.communityPolicies.length
+      ? state.communityPolicies[0].communityKey
+      : "";
   }
 
   async function loadResearchContext(communityKey) {
