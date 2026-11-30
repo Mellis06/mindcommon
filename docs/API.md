@@ -179,3 +179,52 @@ A status change requires a written note of at least 20 characters. Closing a dis
 The response categories and their counts are deliberation aids, not a poll or voting system. They do not establish community-wide agreement, collective consent, research ethics approval, or authorisation to process or share data. A real governance process still requires community-defined representation, accessibility, facilitation, conflict-of-interest rules, appeals, safeguarding, moderation procedures, and benefit-sharing agreements.
 
 Proposal titles, descriptions, and comments are visible to signed-in accounts. The UI asks users not to include personal or health information, but automated detection/redaction is not implemented. This API must remain synthetic/demo-only.
+
+
+## Community representation and accountability API (v0.6)
+
+All routes below require authentication and a completed forced password change.
+
+### Membership records
+
+- \`GET /api/representation/memberships\` — members see their own records; reviewers/admins see the directory with account names and roles but not email addresses.
+- \`POST /api/representation/memberships\` — request membership: \`{ communityName, participationType, reason }\`.
+- \`POST /api/representation/memberships/:id/leave\` — member marks their own pending/active membership as left.
+- \`POST /api/representation/memberships/:id/review\` — admin only; body: \`{ status, note, publicSummary }\`, status \`active | rejected\`.
+
+Community names and participation types are self-declared. Membership is not identity verification or proof of community endorsement. Admins cannot approve or reject their own membership request.
+
+### Representative nominations
+
+- \`GET /api/representation/nominations\` — members see their own nominations and submitted/appointed nominations in their active community labels; reviewers/admins see all.
+- \`POST /api/representation/nominations\` — self-nominate using \`{ membershipId, roleTitle, mandate, selectionMethod, selectionDescription }\`. An active membership is required.
+- \`POST /api/representation/nominations/:id/withdraw\` — withdraw the member's own pending nomination.
+- \`POST /api/representation/nominations/:id/decision\` — reviewer/admin only; body: \`{ status, note, publicSummary }\`, status \`appointed | not-appointed\`.
+
+Selection methods include \`community-defined\`, \`open-call\`, \`consensus\`, \`election\`, \`appointment\`, and \`other\`. The applicant records the method the community says it used or proposes to use. The software does not impose or conduct any selection method. Reviewers cannot decide their own nomination. Appointment requires an active membership and a reviewed conflict-of-interest declaration; \`recusal-required\` blocks appointment under the current mandate.
+
+### Conflict-of-interest declarations
+
+- \`GET /api/representation/conflicts\` — a member sees only their own declarations; reviewers/admins can inspect declarations for review.
+- \`POST /api/representation/nominations/:id/conflict-declaration\` — candidate declares \`{ hasConflict, category, description, mitigationPlan }\`.
+- \`POST /api/representation/conflicts/:id/review\` — reviewer/admin only; body: \`{ status, note }\`, status \`cleared | mitigation-agreed | recusal-required\`.
+
+A no-conflict declaration can only be marked cleared. A candidate cannot review their own declaration. Private disclosure detail is not copied into the public decision register.
+
+### Decision register
+
+- \`GET /api/representation/decisions\` — returns up to 100 public-safe decision summaries. It does not return account IDs, email addresses, or private conflict details. It indicates the role of the decision-maker, outcome, public summary, and whether the signed-in account can appeal.
+
+Decision records are append-only through the application routes. An appeal creates a subsequent decision record; it does not overwrite the original record.
+
+### Appeals
+
+- \`GET /api/representation/appeals\` — members see their own appeals; reviewers/admins see submitted appeals.
+- \`POST /api/representation/decisions/:id/appeals\` — only the account recorded as directly affected may appeal; body: \`{ grounds, statement, requestedOutcome }\`.
+- \`POST /api/representation/appeals/:id/review\` — reviewer/admin only; body: \`{ status, note, implementationNote? }\`, status \`upheld | varied | dismissed\`. The original decision-maker and appellant cannot adjudicate the appeal. A varied outcome requires a follow-up action.
+
+No appeal deadline is imposed unless a future community-approved policy sets one. For a varied appeal outcome, the administrator must implement and verify the follow-up action manually; the prototype does not automatically change the underlying membership or nomination record.
+
+## Governance caveats
+
+This module does not verify community identity, membership eligibility, lived experience, organisational authority, or representative legitimacy. It does not conduct elections or assign formal powers to representatives. Communities must define their own selection and accountability procedures through co-design. Do not use real personal or mental-health data in this prototype.
