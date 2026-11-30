@@ -1080,6 +1080,274 @@
       reportPanel;
   }
 
+  function defaultResearchCommunityKey() {
+    if (state.researchCommunityKey) return state.researchCommunityKey;
+    const membership = state.memberships.find(item => item.status === "active");
+    if (membership) return membership.communityKey;
+    const moderator = ["reviewer", "admin"].includes(state.user?.role);
+    if (moderator && state.communityPolicies.length) return state.communityPolicies[0].communityKey;
+    return "";
+  }
+
+  async function loadResearchContext(communityKey) {
+    const key = String(communityKey || "").trim().toLocaleLowerCase();
+    state.researchCommunityKey = key;
+    if (!key) {
+      state.researchCommunityReport = null;
+      return;
+    }
+    const result = await api("/research/reports/" + encodeURIComponent(key));
+    state.researchCommunityReport = result.report || null;
+  }
+
+  async function refreshResearch(message) {
+    try {
+      await loadData();
+      if (state.researchCommunityKey) await loadResearchContext(state.researchCommunityKey);
+      render();
+      if (message) flash(message);
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  async function loadResearchFeedback(protocolId) {
+    const result = await api("/research/protocols/" + encodeURIComponent(protocolId) + "/feedback");
+    state.researchFeedbackDetails = {
+      ...state.researchFeedbackDetails,
+      [protocolId]: result
+    };
+  }
+
+  function selectedResearchCategories(form, name) {
+    return $('input[name="' + name + '"]:checked', form).map(input => input.value);
+  }
+
+  async function submitResearchProtocol(form) {
+    const values = new FormData(form);
+    const benefitDescription = String(values.get("benefitDescription") || "").trim();
+    const benefitDueAt = String(values.get("benefitDueAt") || "").trim();
+    const benefitCommitments = benefitDescription && benefitDueAt
+      ? [{
+          category: values.get("benefitCategory"),
+          description: benefitDescription,
+          dueAt: formDateToIso(benefitDueAt)
+        }]
+      : [];
+    const body = {
+      communityName: state.researchCommunityKey,
+      organisation: values.get("organisation"),
+      title: values.get("title"),
+      publicSummary: values.get("publicSummary"),
+      researchQuestions: values.get("researchQuestions"),
+      methodsSummary: values.get("methodsSummary"),
+      purpose: values.get("purpose"),
+      dataCategories: selectedResearchCategories(form, "dataCategories"),
+      retentionDays: Number(values.get("retentionDays")),
+      outputPlan: values.get("outputPlan"),
+      ethicsPosition: values.get("ethicsPosition"),
+      ethicsReference: values.get("ethicsReference"),
+      benefitCommitments
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/protocols", { method: "POST", body });
+      await refreshResearch("Research protocol submitted for community review.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitResearchFeedback(form) {
+    const values = new FormData(form);
+    const protocolId = form.dataset.researchFeedback;
+    setBusy(form, true);
+    try {
+      await api("/research/protocols/" + encodeURIComponent(protocolId) + "/feedback", {
+        method: "POST",
+        body: { stance: values.get("stance"), comment: values.get("comment") }
+      });
+      await loadResearchFeedback(protocolId);
+      await refreshResearch("Your community perspective has been recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitResearchConsent(form) {
+    const values = new FormData(form);
+    const protocolId = form.dataset.researchConsent;
+    const body = {
+      status: "granted",
+      dataCategories: selectedResearchCategories(form, "consentCategories"),
+      noticeVersion: values.get("noticeVersion"),
+      affirmativeChoice: true
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/protocols/" + encodeURIComponent(protocolId) + "/consent", { method: "POST", body });
+      await refreshResearch("Your protocol-specific consent choice has been recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function withdrawResearchConsent(protocolId) {
+    if (!window.confirm("Withdraw your consent for this specific research protocol? Future usage checks will no longer count this consent.")) return;
+    try {
+      await api("/research/protocols/" + encodeURIComponent(protocolId) + "/consent", {
+        method: "POST",
+        body: {
+          status: "withdrawn",
+          dataCategories: [],
+          noticeVersion: "mindcommon-research-consent-v0.9",
+          affirmativeChoice: false
+        }
+      });
+      await refreshResearch("Your protocol-specific consent has been withdrawn.");
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  async function submitResearchProtocolReview(form) {
+    const values = new FormData(form);
+    const protocolId = form.dataset.researchProtocolReview;
+    const body = {
+      status: values.get("status"),
+      reviewNote: values.get("reviewNote"),
+      publicReviewSummary: values.get("publicReviewSummary"),
+      decisionMethod: values.get("decisionMethod")
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/protocols/" + encodeURIComponent(protocolId) + "/review", { method: "POST", body });
+      await refreshResearch("Research protocol review decision recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function updateResearchProtocolStatus(form) {
+    const values = new FormData(form);
+    const protocolId = form.dataset.researchProtocolStatus;
+    const statusText = form.dataset.nextStatus === "suspended" ? "Suspend" : "Close";
+    if (!window.confirm(statusText + " this research protocol? The decision will be recorded.")) return;
+    setBusy(form, true);
+    try {
+      await api("/research/protocols/" + encodeURIComponent(protocolId) + "/status", {
+        method: "POST",
+        body: { note: values.get("note") }
+      });
+      await refreshResearch("Research protocol status updated.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitResearchAccessRequest(form) {
+    const values = new FormData(form);
+    const protocolId = form.dataset.researchAccess;
+    const body = {
+      requestedCategories: selectedResearchCategories(form, "requestedCategories"),
+      requestedDurationDays: Number(values.get("requestedDurationDays")),
+      rationale: values.get("rationale"),
+      publicSummary: values.get("publicSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/protocols/" + encodeURIComponent(protocolId) + "/access-requests", { method: "POST", body });
+      await refreshResearch("Synthetic-demo access request submitted for independent community review.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitResearchAccessReview(form) {
+    const values = new FormData(form);
+    const requestId = form.dataset.researchAccessReview;
+    const body = {
+      status: values.get("status"),
+      reviewNote: values.get("reviewNote"),
+      publicReviewSummary: values.get("publicReviewSummary"),
+      decisionMethod: values.get("decisionMethod")
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/access-requests/" + encodeURIComponent(requestId) + "/review", { method: "POST", body });
+      await refreshResearch("Research access decision recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function revokeResearchAccess(requestId) {
+    const note = window.prompt("Explain why this research access request is being revoked (at least 20 characters):");
+    if (!note || note.trim().length < 20) return;
+    try {
+      await api("/research/access-requests/" + encodeURIComponent(requestId) + "/revoke", {
+        method: "POST",
+        body: { note: note.trim() }
+      });
+      await refreshResearch("Research access request revoked.");
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  async function submitResearchUsage(form) {
+    const values = new FormData(form);
+    const requestId = form.dataset.researchUsage;
+    const body = {
+      operationType: values.get("operationType"),
+      activityDescription: values.get("activityDescription"),
+      publicSummary: values.get("publicSummary"),
+      attestedSyntheticOnly: true
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/access-requests/" + encodeURIComponent(requestId) + "/usage", { method: "POST", body });
+      await refreshResearch("Synthetic-only usage declaration recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function updateResearchBenefit(form) {
+    const values = new FormData(form);
+    const protocolId = form.dataset.researchBenefit;
+    const commitmentId = form.dataset.commitmentId;
+    const body = { status: values.get("status"), note: values.get("note") };
+    setBusy(form, true);
+    try {
+      await api("/research/protocols/" + encodeURIComponent(protocolId) + "/benefits/" + encodeURIComponent(commitmentId) + "/update", {
+        method: "POST",
+        body
+      });
+      await refreshResearch("Benefit-sharing progress recorded as an owner report.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
   function viewDecisions() {
     const appealByDecision = new Map(state.governanceAppeals.map(appeal => [appeal.decisionId, appeal]));
     const decisions = state.governanceDecisions.map(decision => {
