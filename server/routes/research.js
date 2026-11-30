@@ -157,7 +157,7 @@ function publicProposal(proposal, viewer, populated, viewerHasCommunityMembershi
   return result;
 }
 
-function publicGrant(grant, proposal, viewer, reportsDue) {
+function publicGrant(grant, proposal, viewer, reportsDue, viewerHasCommunityMembership) {
   const ownerId = grant.granteeUserId && grant.granteeUserId._id
     ? grant.granteeUserId._id.toString()
     : grant.granteeUserId.toString();
@@ -186,8 +186,8 @@ function publicGrant(grant, proposal, viewer, reportsDue) {
     lastReportAt: grant.lastReportAt || null,
     reportOverdue: Boolean(reportsDue),
     isMine: ownerId === viewer._id.toString(),
-    canRevoke: ownerId === viewer._id.toString() || isModerator(viewer),
-    canSuspend: isModerator(viewer)
+    canRevoke: ownerId === viewer._id.toString() || (isModerator(viewer) && viewerHasCommunityMembership),
+    canSuspend: isModerator(viewer) && viewerHasCommunityMembership
   };
 }
 
@@ -196,7 +196,8 @@ async function expireOverdueGrants(communityKey, triggeredBy) {
     status: { $in: ["active", "suspended"] },
     expiresAt: { $lte: new Date() }
   };
-  if (communityKey) filter.communityKey = keyOf(communityKey);
+  if (Array.isArray(communityKey)) filter.communityKey = { $in: communityKey };
+  else if (communityKey) filter.communityKey = keyOf(communityKey);
   const overdue = await ResearchAccessGrant.find(filter).select("_id proposalId granteeUserId communityKey");
   for (const grant of overdue) {
     const updated = await ResearchAccessGrant.findOneAndUpdate(
@@ -711,11 +712,15 @@ router.post("/proposals/:id/withdraw", async (req, res, next) => {
 
 router.get("/grants", async (req, res, next) => {
   try {
-    await expireOverdueGrants(null, req.user._id);
     const keys = await accessibleCommunityKeys(req.user);
+    await expireOverdueGrants(req.user.role === "admin" ? null : (keys || []), req.user._id);
     const filter = req.user.role === "admin"
       ? {}
       : { communityKey: { $in: keys || [] } };
+    const activeMembershipKeys = new Set(await CommunityMembership.find({
+      userId: req.user._id,
+      status: "active"
+    }).distinct("communityKey"));
     const grants = await ResearchAccessGrant.find(filter)
       .sort({ approvedAt: -1 })
       .limit(300)
@@ -739,7 +744,8 @@ router.get("/grants", async (req, res, next) => {
         proposalMap.get(grant.proposalId.toString()),
         req.user,
         grant.status === "active" && grant.nextReportDueAt < now &&
-          (!reportDates.get(grant._id.toString()) || reportDates.get(grant._id.toString()) < grant.nextReportDueAt)
+          (!reportDates.get(grant._id.toString()) || reportDates.get(grant._id.toString()) < grant.nextReportDueAt),
+        activeMembershipKeys.has(grant.communityKey)
       ))
     });
   } catch (error) {
@@ -850,6 +856,10 @@ router.get("/usage-reports", async (req, res, next) => {
       .populate("submittedBy", "name")
       .populate("reviewedBy", "name")
       .lean();
+    const activeMembershipKeys = new Set(await CommunityMembership.find({
+      userId: req.user._id,
+      status: "active"
+    }).distinct("communityKey"));
     res.json({
       reports: reports.map(report => ({
         id: report._id.toString(),
@@ -867,7 +877,9 @@ router.get("/usage-reports", async (req, res, next) => {
         reviewNote: report.reviewNote || "",
         submittedByName: report.submittedBy && report.submittedBy.name ? report.submittedBy.name : "Researcher",
         reviewedByName: report.reviewedBy && report.reviewedBy.name ? report.reviewedBy.name : null,
-        createdAt: report.createdAt
+        createdAt: report.createdAt,
+        canReview: isModerator(req.user) && activeMembershipKeys.has(report.communityKey) &&
+          (!report.submittedBy || report.submittedBy._id?.toString() !== req.user._id.toString())
       }))
     });
   } catch (error) {
@@ -1012,6 +1024,10 @@ router.get("/benefit-commitments", async (req, res, next) => {
       .limit(500)
       .populate("createdBy", "name")
       .lean();
+    const activeMembershipKeys = new Set(await CommunityMembership.find({
+      userId: req.user._id,
+      status: "active"
+    }).distinct("communityKey"));
     res.json({
       commitments: commitments.map(item => ({
         id: item._id.toString(),
@@ -1029,7 +1045,8 @@ router.get("/benefit-commitments", async (req, res, next) => {
           note: entry.note,
           updatedAt: entry.updatedAt
         })),
-        canUpdate: item.createdBy && item.createdBy._id.toString() === req.user._id.toString() || isModerator(req.user)
+        canUpdate: Boolean(item.createdBy && item.createdBy._id.toString() === req.user._id.toString()) ||
+          (isModerator(req.user) && activeMembershipKeys.has(item.communityKey))
       }))
     });
   } catch (error) {
