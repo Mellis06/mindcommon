@@ -509,13 +509,18 @@
       const canDecide = moderator && nomination.status === "submitted" && declaration &&
         ["cleared", "mitigation-agreed", "recusal-required"].includes(declaration.reviewStatus) &&
         (!nomination.isMine) && declaration.reviewStatus !== "pending";
+      const termDatesRequired = Boolean(activeConfiguration && (
+        activeConfiguration.representation.termRequired ||
+        activeConfiguration.representation.minimumTermMonths !== null ||
+        activeConfiguration.representation.maximumTermMonths !== null
+      ));
       const nominationDecisionForm = canDecide
         ? '<form class="nomination-decision-form" data-nomination-decision="' + escapeHtml(nomination.id) + '">' +
           '<label>Representative decision</label><select name="status"><option value="appointed">Record appointment</option><option value="not-appointed">Do not appoint</option></select>' +
           '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record the reviewer rationale."></textarea>' +
           '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write the reason for the public decision register."></textarea>' +
           decisionMethodSelect(activeConfiguration) +
-          '<div class="term-date-fields"><div><label>Term start ' + (activeConfiguration?.representation?.termRequired ? '(required)' : '(optional)') + '</label><input type="date" name="termStart"' + (activeConfiguration?.representation?.termRequired ? ' required' : '') + '></div><div><label>Term end ' + (activeConfiguration?.representation?.termRequired ? '(required)' : '(optional)') + '</label><input type="date" name="termEnd"' + (activeConfiguration?.representation?.termRequired ? ' required' : '') + '></div></div>' +
+          '<div class="term-date-fields"><div><label>Term start ' + (termDatesRequired ? '(required)' : '(optional)') + '</label><input type="date" name="termStart"' + (termDatesRequired ? ' required' : '') + '></div><div><label>Term end ' + (termDatesRequired ? '(required)' : '(optional)') + '</label><input type="date" name="termEnd"' + (termDatesRequired ? ' required' : '') + '></div></div>' +
           '<button class="btn" type="submit">Record representative decision</button></form>'
         : "";
 
