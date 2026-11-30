@@ -842,6 +842,12 @@
     };
     const allowedDecisionMethods = configuration.decisionMaking?.allowedMethods ||
       ["deliberation", "consensus", "election", "appointment", "other"];
+    const policyConfigurationForVersion = (version) => {
+      if (!policy || !version) return null;
+      if (Number(policy.activeVersion) === Number(version)) return policy.activeConfiguration || null;
+      const entry = (policy.history || []).find(item => Number(item.version) === Number(version));
+      return entry ? entry.configuration : null;
+    };
     const members = state.operationsMembers;
     const meetings = state.operationsMeetings.filter(item => item.communityKey === selectedKey);
     const resolutions = state.operationsResolutions.filter(item => item.communityKey === selectedKey);
@@ -928,6 +934,9 @@
         (item.description ? '<span>' + escapeHtml(item.description) + '</span>' : '') + '</li>'
       ).join("");
 
+      const meetingPolicyConfiguration = policyConfigurationForVersion(meeting.policyVersion);
+      const meetingDecisionMethods = meetingPolicyConfiguration?.decisionMaking?.allowedMethods ||
+        ["deliberation", "consensus", "election", "appointment", "other"];
       const resolutionForm = moderator && meeting.status === "completed"
         ? '<form class="operations-inline-form" data-meeting-resolution="' + escapeHtml(meeting.id) + '">' +
           '<strong>Record a resolution</strong><label>Related agenda item' +
@@ -937,7 +946,7 @@
           '</select><label>Resolution title</label><input name="title" minlength="8" maxlength="160" required>' +
           '<label>Public resolution summary</label><textarea name="publicSummary" rows="3" minlength="30" maxlength="1800" required placeholder="Record what the community decided, deferred or referred."></textarea>' +
           '<label>Decision method</label><select name="decisionMethod">' +
-          allowedDecisionMethods.map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(method) + '</option>').join("") + '</select>' +
+          meetingDecisionMethods.map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(method) + '</option>').join("") + '</select>' +
           '<label>Outcome</label><select name="outcome"><option value="adopted">Adopted</option><option value="deferred">Deferred</option><option value="not-adopted">Not adopted</option><option value="referred">Referred for further work</option></select>' +
           '<button class="btn" type="submit">Record resolution</button></form>'
         : "";
@@ -972,7 +981,7 @@
         (meeting.attendanceFinalizedAt ? ' · Finalised' : ' · Not finalised') + '</p>' +
         scheduleForm + attendancePanel + minutesForm + resolutionForm +
         (resolutionCards ? '<div class="operations-resolutions"><strong>Resolutions</strong>' + resolutionCards + '</div>' : '') +
-        (moderator && ["proposed", "scheduled"].includes(meeting.status)
+        ((moderator || meeting.createdByMe) && ["proposed", "scheduled"].includes(meeting.status)
           ? '<form class="operations-inline-form" data-cancel-meeting="' + escapeHtml(meeting.id) + '">' +
             '<label>Reason for cancellation</label><input name="note" minlength="20" maxlength="800" required placeholder="Explain why this meeting will not proceed">' +
             '<button class="btn danger" type="submit">Cancel meeting</button></form>' : '') +
@@ -984,7 +993,7 @@
       const updateForm = canUpdate
         ? '<form class="operations-action-update" data-update-action="' + escapeHtml(action.id) + '">' +
           '<label>Update status</label><select name="status">' +
-          ['open','in-progress','blocked','completed','cancelled'].map(status => '<option value="' + status + '"' +
+          (action.canModerate ? ['open','in-progress','blocked','completed','cancelled'] : ['open','in-progress','blocked','completed']).map(status => '<option value="' + status + '"' +
             (status === action.status ? " selected" : "") + '>' + status.replace("-", " ") + '</option>').join("") +
           '</select><label>Progress update</label><textarea name="note" minlength="20" maxlength="800" rows="2" required placeholder="Record what changed, what is blocked or how it was completed."></textarea>' +
           '<button class="btn secondary" type="submit">Save progress update</button></form>'
