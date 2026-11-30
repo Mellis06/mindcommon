@@ -756,6 +756,9 @@ router.post("/grants/:id/revoke", validateBody(grantStatusChangeSchema), async (
     if (!owner && !isModerator(req.user)) {
       return res.status(403).json({ error: "GRANTEE_OR_MODERATOR_REQUIRED", message: "Only the grantee or an authorised moderator can revoke this grant." });
     }
+    if (!owner && !(await activeMembership(req.user._id, grant.communityKey))) {
+      return res.status(403).json({ error: "COMMUNITY_REVIEW_MEMBERSHIP_REQUIRED", message: "A moderator must have active membership in the grant's community to revoke it." });
+    }
     if (!["active", "suspended"].includes(grant.status)) {
       return res.status(409).json({ error: "GRANT_NOT_ACTIVE", message: "Only an active or suspended grant can be revoked." });
     }
@@ -796,6 +799,9 @@ router.post("/grants/:id/suspend", requireRole("reviewer", "admin"), validateBod
     if (!validId(req.params.id)) return res.status(400).json({ error: "INVALID_ID", message: "The grant ID is invalid." });
     const grant = await ResearchAccessGrant.findById(req.params.id);
     if (!grant) return res.status(404).json({ error: "GRANT_NOT_FOUND", message: "Research grant not found." });
+    if (!(await activeMembership(req.user._id, grant.communityKey))) {
+      return res.status(403).json({ error: "COMMUNITY_REVIEW_MEMBERSHIP_REQUIRED", message: "Grant suspension requires active community membership." });
+    }
     if (grant.granteeUserId.toString() === req.user._id.toString()) {
       return res.status(403).json({ error: "SELF_SUSPENSION_REVIEW_BLOCKED", message: "The grantee cannot suspend their own grant through the moderator workflow." });
     }
@@ -1036,8 +1042,12 @@ router.post("/benefit-commitments/:id/update", validateBody(researchBenefitUpdat
     if (!validId(req.params.id)) return res.status(400).json({ error: "INVALID_ID", message: "The commitment ID is invalid." });
     const commitment = await ResearchBenefitCommitment.findById(req.params.id);
     if (!commitment) return res.status(404).json({ error: "COMMITMENT_NOT_FOUND", message: "Benefit commitment not found." });
-    if (commitment.createdBy.toString() !== req.user._id.toString() && !isModerator(req.user)) {
+    const commitmentOwner = commitment.createdBy.toString() === req.user._id.toString();
+    if (!commitmentOwner && !isModerator(req.user)) {
       return res.status(403).json({ error: "COMMITMENT_OWNER_REQUIRED", message: "Only the responsible researcher or an authorised moderator can update this commitment." });
+    }
+    if (!commitmentOwner && !(await activeMembership(req.user._id, commitment.communityKey))) {
+      return res.status(403).json({ error: "COMMUNITY_REVIEW_MEMBERSHIP_REQUIRED", message: "A moderator must have active membership in the community to update its benefit commitments." });
     }
 
     const updated = await ResearchBenefitCommitment.findOneAndUpdate(
