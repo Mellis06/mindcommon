@@ -515,7 +515,7 @@
           '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record the reviewer rationale."></textarea>' +
           '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write the reason for the public decision register."></textarea>' +
           decisionMethodSelect(activeConfiguration) +
-          '<div class="term-date-fields"><div><label>Term start (optional)</label><input type="date" name="termStart"></div><div><label>Term end (optional)</label><input type="date" name="termEnd"></div></div>' +
+          '<div class="term-date-fields"><div><label>Term start ' + (activeConfiguration?.representation?.termRequired ? '(required)' : '(optional)') + '</label><input type="date" name="termStart"' + (activeConfiguration?.representation?.termRequired ? ' required' : '') + '></div><div><label>Term end ' + (activeConfiguration?.representation?.termRequired ? '(required)' : '(optional)') + '</label><input type="date" name="termEnd"' + (activeConfiguration?.representation?.termRequired ? ' required' : '') + '></div></div>' +
           '<button class="btn" type="submit">Record representative decision</button></form>'
         : "";
 
@@ -656,9 +656,15 @@
             '<label>How was this policy adopted by the community?</label><select name="adoptionMethod" required><option value="community-deliberation">Community deliberation</option><option value="consensus">Consensus</option><option value="election">Election</option><option value="appointment">Appointment</option><option value="other">Other</option></select>' +
             '<label>Decision method used</label><select name="decisionMethod" required>' + decisionMethodChoices + '</select>' +
             '<label>Public adoption summary</label><textarea name="adoptionSummary" rows="3" minlength="30" maxlength="800" required placeholder="Explain how the community considered and adopted this policy. Do not include private information."></textarea>' +
-            '<button class="btn" type="submit">Activate policy version ' + (policy.activeVersion + 1) + '</button></form>'
+            '<button class="btn" type="submit">Activate policy version ' + (policy.activeVersion + 1) + '</button></form>' +
+            '<form class="policy-rejection-form" data-policy-reject="' + escapeHtml(policy.id) + '">' +
+            '<strong>Do not adopt this proposal</strong>' +
+            '<label>Decision method</label><select name="decisionMethod" required>' + decisionMethodChoices + '</select>' +
+            '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="800" required placeholder="Record the reviewer rationale."></textarea>' +
+            '<label>Public rejection summary</label><textarea name="publicSummary" rows="2" minlength="30" maxlength="800" required placeholder="Explain why the proposal was not adopted."></textarea>' +
+            '<button class="btn danger" type="submit">Reject policy proposal</button></form>'
           : (pending.proposedByMe
-            ? '<p class="field-hint">You proposed this version. A different authorised reviewer must activate it. You may withdraw the pending proposal.</p><button class="btn secondary" type="button" data-policy-cancel="' + escapeHtml(policy.id) + '">Withdraw policy proposal</button>'
+            ? '<p class="field-hint">You proposed this version. A different authorised reviewer must activate or reject it. You may withdraw the pending proposal.</p><button class="btn secondary" type="button" data-policy-cancel="' + escapeHtml(policy.id) + '">Withdraw policy proposal</button>'
             : '<p class="field-hint">A policy proposal is awaiting independent review.</p>');
         pendingPanel = '<section class="policy-pending"><div class="record-head"><div><strong>Pending policy proposal · proposed version ' + (policy.activeVersion + 1) + '</strong><small>Submitted ' + escapeHtml(formatDate(pending.proposedAt)) + '</small></div>' + statusPill("pending") + '</div>' +
           '<p class="record-description">' + escapeHtml(pending.rationale) + '</p>' +
@@ -670,6 +676,11 @@
         escapeHtml(entry.adoptionMethod) + ' · ' + escapeHtml(entry.decisionMethod) + ' · ' + escapeHtml(formatDate(entry.adoptedAt)) +
         '</span><p>' + escapeHtml(entry.adoptionSummary) + '</p></article>'
       ).join("");
+      const proposalHistory = (policy.proposalHistory || []).slice().reverse().map(entry =>
+        '<article class="policy-history-entry"><strong>Proposal ' + escapeHtml(entry.status) + '</strong><span>' +
+        'Against version ' + Number(entry.baseVersion) + ' · ' + escapeHtml(formatDate(entry.decidedAt)) +
+        '</span><p>' + escapeHtml(entry.publicSummary) + '</p></article>'
+      ).join("");
 
       return '<article class="policy-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(policy.communityName) +
         '</span><h3>' + (policy.activeVersion ? 'Active policy · Version ' + Number(policy.activeVersion) : "No active policy yet") +
@@ -677,6 +688,7 @@
         (policy.activeVersion ? statusPill("active") : statusPill("pending")) + '</div>' +
         configurationSummary(policy.activeConfiguration) + pendingPanel +
         (history ? '<details class="policy-history"><summary>Policy version history (' + (policy.history || []).length + ')</summary>' + history + '</details>' : '') +
+        (proposalHistory ? '<details class="policy-history"><summary>Previous proposals (' + (policy.proposalHistory || []).length + ')</summary>' + proposalHistory + '</details>' : '') +
         '</article>';
     }).join("");
 
