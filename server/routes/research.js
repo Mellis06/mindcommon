@@ -135,6 +135,7 @@ function publicProtocol(protocol, options = {}) {
     submittedByName: protocol.submittedBy && protocol.submittedBy.name
       ? protocol.submittedBy.name
       : "Community researcher",
+    isOwner: isMine,
     organisation: protocol.organisation,
     title: protocol.title,
     publicSummary: protocol.publicSummary,
@@ -181,7 +182,7 @@ function publicAccessRequest(request, protocol, options = {}) {
     scope: request.scope,
     requestedCategories: request.requestedCategories,
     requestedDurationDays: request.requestedDurationDays,
-    rationale: request.rationale,
+    rationale: (isMine || moderator) ? request.rationale : undefined,
     publicSummary: request.publicSummary,
     status: request.status,
     policyVersion: request.policyVersion,
@@ -258,7 +259,7 @@ router.get("/protocols", async (req, res, next) => {
 // Submit a protocol. Only active members can propose research for their community.
 router.post("/protocols", validateBody(researchProtocolSchema), async (req, res, next) => {
   try {
-    const communityName = String(req.body.communityName || "").trim();
+    const communityName = String(req.validatedBody.communityName || "").trim();
     const communityKey = normaliseKey(communityName);
     if (!communityName || communityName.length > 120) {
       return res.status(400).json({ error: "COMMUNITY_REQUIRED", message: "Select an active community membership before submitting a protocol." });
