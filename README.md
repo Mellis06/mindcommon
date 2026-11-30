@@ -224,3 +224,17 @@ These checks are workflow indicators, not a legal compliance certification, an e
 ### Privacy boundary
 
 Individual attendance details are visible only to authorised reviewers/admins; an ordinary member can see only their own attendance record and aggregate counts. Published minutes, resolution summaries, and action updates are community-facing, so contributors must not enter personal or mental-health case information. No real participant data should be used in this prototype.
+
+
+## Community research and data access governance (v0.9)
+
+MINDCOMMON v0.9 adds a controlled research proposal and synthetic-demo grant workflow.
+
+- Active community members can sponsor a proposal for a defined research or AI-evaluation purpose.
+- Proposals move through separate community review, external ethics evidence recording, prototype data-use acknowledgement, independent access review, and grant activation.
+- Each activated grant is time-limited, records its purpose and policy version, and is restricted to synthetic demonstration metadata.
+- Grantees submit periodic usage reports. An incident report automatically suspends the grant for independent review.
+- Benefit-sharing commitments are converted into tracked deliverables with owners, beneficiaries and due dates.
+- Leaving a community automatically suspends that member's active research grants.
+
+**A grant is a governance authorisation record, not a data-release mechanism.** There is no route in v0.9 for querying, downloading, exporting or accessing real mental-health or participant records. Community approval does not replace individual consent. Any future real-data proposal would require separate legal, privacy, safeguarding and ethics work, community authorisation and individual consent where applicable.
