@@ -89,3 +89,8 @@
   .membership-card,.nomination-card,.decision-card,.appeal-card{padding:14px}
   .record-head{align-items:flex-start}
 }
+
+
+.term-date-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.term-date-fields>div{min-width:0}
+@media(max-width:600px){.term-date-fields{grid-template-columns:1fr}}
