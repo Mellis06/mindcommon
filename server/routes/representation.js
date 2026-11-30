@@ -399,10 +399,13 @@ router.post("/nominations/:id/decision", requireRole("reviewer", "admin"), valid
     }
     if (policy && req.validatedBody.status === "appointed") {
       const representation = policy.representation;
-      if (representation.termRequired && (!req.validatedBody.termStart || !req.validatedBody.termEnd)) {
+      const termDatesRequired = representation.termRequired ||
+        representation.minimumTermMonths !== null ||
+        representation.maximumTermMonths !== null;
+      if (termDatesRequired && (!req.validatedBody.termStart || !req.validatedBody.termEnd)) {
         return res.status(400).json({
           error: "TERM_DATES_REQUIRED",
-          message: "The active community policy requires both a term start date and a term end date."
+          message: "The active community policy requires term dates to enforce its appointment duration rules."
         });
       }
       if (req.validatedBody.termStart && req.validatedBody.termEnd) {
