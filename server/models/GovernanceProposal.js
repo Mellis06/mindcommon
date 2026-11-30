@@ -17,6 +17,8 @@ const governanceProposalSchema = new mongoose.Schema({
   description: { type: String, required: true, trim: true, minlength: 40, maxlength: 2000 },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
   status: { type: String, enum: ["open", "closed"], default: "open", required: true, index: true },
+  // Atomic gate used to order feedback submissions against moderator closure.
+  feedbackRevision: { type: Number, default: 0, min: 0, required: true },
   moderationHistory: { type: [moderationEntrySchema], default: [] }
 }, { timestamps: true, versionKey: false });
 
