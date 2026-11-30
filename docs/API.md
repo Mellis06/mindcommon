@@ -424,3 +424,89 @@ The community policy configuration adds an \`operations\` object:
 \`\`\`
 
 The minimum notice may be set from 0 to 720 hours or to \`null\` for no fixed minimum. Older v0.7 policy versions receive v0.8 operational defaults where these fields are absent. Governance meetings record a policy version, and resolutions use that meeting's policy version for decision-method and agenda-link checks.
+
+
+## Community research and data access API (v0.9)
+
+All routes below require an authenticated user and a completed required password change. Community-facing routes enforce active membership in the relevant community. Reviewer/admin actions also require the reviewer/admin to be an active member of the affected community.
+
+### Protocols
+
+- \`GET /api/research/protocols[?communityKey=<key>]\` — lists public protocol summaries visible to the user's active communities; reviewers/admins may view all or filter by community. Applicant-only review details and ethics references are restricted.
+- \`POST /api/research/protocols\` — active member submits a protocol.
+- Body fields: \`communityName\`, \`organisation\`, \`title\`, \`publicSummary\`, \`researchQuestions\`, \`methodsSummary\`, \`purpose\`, \`dataCategories\`, \`retentionDays\`, \`outputPlan\`, \`ethicsPosition\`, \`ethicsReference\`, \`benefitCommitments\`.
+- Purpose: \`research | ai\`.
+- Scope is assigned by the server as \`synthetic-demo\`; clients cannot request another scope.
+- Categories: \`synthetic-demographic | synthetic-programme-activity | synthetic-consent-metadata | synthetic-governance-metadata\`.
+- Ethics position: \`approval-reported | not-required-reported | pending | not-assessed\`. If approval is reported, an applicant-supplied reference is required by validation. This remains self-reported and is not independently verified.
+
+### Community feedback
+
+- \`GET /api/research/protocols/:id/feedback\` — community members see aggregate totals and their own response; reviewers/admins also see individual comments.
+- \`POST /api/research/protocols/:id/feedback\` — one current response per active member while the protocol is pending. A subsequent submission updates that member's current response.
+- Body: \`{ "stance": "support|concern|question|suggestion", "comment": "..." }\`.
+- The protocol proposer cannot submit feedback on their own proposal.
+
+### Protocol-specific participant consent
+
+- \`GET /api/research/protocols/:id/consent/me\` — the signed-in member's consent history for the protocol.
+- \`POST /api/research/protocols/:id/consent\` — append a grant or withdrawal record for the current approved protocol version.
+- Grant body: \`{ "status": "granted", "dataCategories": ["synthetic-consent-metadata"], "noticeVersion": "mindcommon-research-consent-v0.9", "affirmativeChoice": true }\`.
+- Withdrawal body: \`{ "status": "withdrawn", "dataCategories": [], "noticeVersion": "mindcommon-research-consent-v0.9", "affirmativeChoice": false }\`.
+- A grant is limited to categories included in the approved protocol. Withdrawal is appended and future usage checks use the latest record. Consent is account-level prototype consent, not a complete legally sufficient participant-consent process.
+
+### Protocol review and status
+
+- \`POST /api/research/protocols/:id/review\` — reviewer/admin with active membership in the affected community, other than the protocol proposer.
+- Body: \`{ "status": "approved|rejected", "reviewNote": "...", "publicReviewSummary": "...", "decisionMethod": "deliberation|consensus|election|appointment|other" }\`.
+- Approval is blocked if the applicant reports the ethics position as pending or not assessed, if required benefit commitments are absent, if a required applicant-supplied ethics reference is missing, or if the community review window has not elapsed.
+- The review decision is also written to the governance decision register and audit trail.
+- \`POST /api/research/protocols/:id/status\` — protocol owner can close an approved/suspended protocol; reviewer/admin can suspend an approved protocol. Body: \`{ "note": "..." }\`.
+
+### Research access requests
+
+- \`POST /api/research/protocols/:id/access-requests\` — protocol owner only, after protocol approval.
+- Body: \`{ "requestedCategories": ["synthetic-consent-metadata"], "requestedDurationDays": 30, "rationale": "...", "publicSummary": "..." }\`.
+- The request categories must be a subset of the approved protocol categories. The duration cannot exceed the protocol retention period or community policy limit. At least one current participant-specific consent must cover all requested categories.
+- \`GET /api/research/access-requests[?communityKey=<key>]\` — community members see public request summaries; applicant and reviewers also see the internal rationale/review note.
+- \`POST /api/research/access-requests/:id/review\` — reviewer/admin with active membership in the community, other than the applicant. Body: \`{ "status": "approved|rejected", "reviewNote": "...", "publicReviewSummary": "...", "decisionMethod": "..." }\`.
+- Approval rechecks consent and protocol state, records a consent count snapshot, and sets an expiry. It does not release data.
+- \`POST /api/research/access-requests/:id/revoke\` — applicant or reviewer/admin; body \`{ "note": "..." }\`. Revocation is recorded in the audit trail.
+
+### Usage declarations
+
+- \`POST /api/research/access-requests/:id/usage\` — approved request owner only, before expiry. Body: \`{ "operationType": "aggregate-analysis", "activityDescription": "...", "publicSummary": "...", "attestedSyntheticOnly": true }\`.
+- Current protocol approval and at least one current consent covering the requested categories are rechecked before a declaration is accepted.
+- Operation types: \`aggregate-analysis | descriptive-statistics | quality-check | ai-evaluation | report-generation | other\`.
+- This endpoint records an applicant declaration. It does not run an analysis, access records, or return data.
+- \`GET /api/research/usage[?communityKey=<key>]\` — community-visible usage summaries. Detailed descriptions are restricted to the applicant and reviewers/admins.
+
+### Benefit-sharing progress
+
+- \`POST /api/research/protocols/:id/benefits/:commitmentId/update\` — protocol owner only.
+- Body: \`{ "status": "planned|in-progress|blocked|reported-delivered", "note": "..." }\`.
+- Updates are recorded with actor and timestamp. A reported-delivered status is not verified by MINDCOMMON.
+
+### Research report
+
+- \`GET /api/research/reports/:communityKey\` — active community member or reviewer/admin.
+- Returns counts for protocol statuses, access-request statuses (including calculated expiry), benefit commitments, and usage event types. Current report query limits: 300 protocols, 500 access requests, and 1,000 usage events.
+- The report is descriptive. It is not an audit certification, independent verification, research ethics assessment, or legal compliance opinion.
+
+## Research policy settings (v0.9)
+
+The versioned community policy adds:
+
+\`\`\`json
+{
+  "research": {
+    "communityReviewRequired": true,
+    "benefitSharingRequired": true,
+    "ethicsReferenceRequired": true,
+    "maximumAccessDurationDays": 90,
+    "minimumProtocolReviewDays": 0
+  }
+}
+\`\`\`
+
+Community review is mandatory and cannot be disabled. Access duration may be configured from 1 to 365 days. The review period may be configured from 0 to 90 days. Older policy records receive these defaults when the research section is absent.
