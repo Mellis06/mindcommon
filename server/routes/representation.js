@@ -369,8 +369,8 @@ router.post("/nominations/:id/decision", requireRole("reviewer", "admin"), valid
           decisionPublicSummary: req.validatedBody.publicSummary,
           decidedBy: req.user._id,
           decidedAt: new Date(),
-          termStart: termStart || undefined,
-          termEnd: termEnd || undefined
+          termStart: termStart ? new Date(termStart + "T00:00:00.000Z") : undefined,
+          termEnd: termEnd ? new Date(termEnd + "T00:00:00.000Z") : undefined
         }
       },
       { new: true, runValidators: true }
