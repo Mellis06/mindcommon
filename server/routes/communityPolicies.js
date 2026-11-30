@@ -5,7 +5,8 @@ const { requireAuth, requirePasswordUpdated, requireRole } = require("../middlew
 const { validateBody } = require("../middleware/validate");
 const {
   communityPolicyProposalSchema,
-  communityPolicyActivationSchema
+  communityPolicyActivationSchema,
+  communityPolicyRejectionSchema
 } = require("../validation/schemas");
 const { recordAudit } = require("../services/audit");
 const { recordGovernanceDecision } = require("../services/governanceDecisions");
@@ -30,6 +31,13 @@ function publicPolicy(policy, userId) {
     communityKey: policy.communityKey,
     activeVersion: policy.activeVersion,
     activeConfiguration: policy.activeConfiguration || null,
+    proposalHistory: (policy.proposalHistory || []).map((entry) => ({
+      status: entry.status,
+      baseVersion: entry.baseVersion,
+      publicSummary: entry.publicSummary,
+      proposedAt: entry.proposedAt,
+      decidedAt: entry.decidedAt
+    })),
     history: (policy.history || []).map((entry) => ({
       version: entry.version,
       rationale: entry.rationale,
@@ -271,18 +279,129 @@ router.post("/:id/activate", requireRole("reviewer", "admin"), validateBody(comm
   }
 });
 
+router.post("/:id/reject", requireRole("reviewer", "admin"), validateBody(communityPolicyRejectionSchema), async (req, res, next) => {
+  try {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ error: "INVALID_ID", message: "The community policy ID is invalid." });
+    }
+    const current = await CommunityGovernancePolicy.findById(req.params.id);
+    if (!current || !current.pendingProposal) {
+      return res.status(404).json({ error: "POLICY_PROPOSAL_NOT_FOUND", message: "There is no pending policy proposal for this community." });
+    }
+    const pending = current.pendingProposal;
+    if (pending.proposedBy.toString() === req.user._id.toString()) {
+      return res.status(403).json({ error: "SELF_REVIEW_BLOCKED", message: "The person who proposed a policy cannot reject it." });
+    }
+    const decisionConfiguration = current.activeConfiguration || pending.configuration;
+    const decisionCheck = validateDecisionMethod(decisionConfiguration, req.validatedBody.decisionMethod);
+    if (!decisionCheck.valid) {
+      return res.status(400).json({ error: decisionCheck.error, message: decisionCheck.message });
+    }
+
+    const policy = await CommunityGovernancePolicy.findOneAndUpdate(
+      {
+        _id: current._id,
+        activeVersion: pending.baseVersion,
+        "pendingProposal._id": pending._id,
+        "pendingProposal.proposedBy": { $ne: req.user._id }
+      },
+      {
+        $set: { pendingProposal: null },
+        $push: {
+          proposalHistory: {
+            status: "rejected",
+            baseVersion: pending.baseVersion,
+            rationale: pending.rationale,
+            publicSummary: req.validatedBody.publicSummary,
+            internalNote: req.validatedBody.note,
+            proposedBy: pending.proposedBy,
+            proposedAt: pending.proposedAt,
+            decidedBy: req.user._id,
+            decidedAt: new Date()
+          }
+        }
+      },
+      { new: true }
+    );
+    if (!policy) {
+      return res.status(409).json({
+        error: "POLICY_VERSION_CONFLICT",
+        message: "The proposal changed or was already decided. Refresh and try again."
+      });
+    }
+
+    const decision = await recordGovernanceDecision({
+      decisionType: "community-policy",
+      subjectType: "community-policy-proposal",
+      subjectId: policy._id,
+      communityName: policy.communityName,
+      title: "Community governance policy proposal not adopted",
+      publicSummary: req.validatedBody.publicSummary,
+      outcome: "rejected",
+      decisionMethod: decisionCheck.method,
+      affectedUserId: pending.proposedBy,
+      decidedBy: req.user._id,
+      appealOpen: false
+    });
+
+    await recordAudit({
+      actorId: req.user._id,
+      subjectId: pending.proposedBy,
+      action: "community_policy.rejected",
+      resourceType: "community_policy",
+      resourceId: policy._id.toString(),
+      details: { baseVersion: pending.baseVersion, decisionId: decision._id.toString() }
+    });
+
+    res.json({
+      policy: publicPolicy(policy.toObject(), req.user._id),
+      message: "Policy proposal rejected. The current active policy remains unchanged."
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post("/:id/cancel", async (req, res, next) => {
   try {
     if (!validId(req.params.id)) {
       return res.status(400).json({ error: "INVALID_ID", message: "The community policy ID is invalid." });
     }
 
+    const current = await CommunityGovernancePolicy.findOne({
+      _id: req.params.id,
+      "pendingProposal.proposedBy": req.user._id
+    });
+    if (!current || !current.pendingProposal) {
+      return res.status(404).json({
+        error: "POLICY_PROPOSAL_NOT_FOUND",
+        message: "Your pending policy proposal was not found."
+      });
+    }
+    const pending = current.pendingProposal;
     const policy = await CommunityGovernancePolicy.findOneAndUpdate(
       {
-        _id: req.params.id,
+        _id: current._id,
+        activeVersion: pending.baseVersion,
+        "pendingProposal._id": pending._id,
         "pendingProposal.proposedBy": req.user._id
       },
-      { $set: { pendingProposal: null } },
+      {
+        $set: { pendingProposal: null },
+        $push: {
+          proposalHistory: {
+            status: "withdrawn",
+            baseVersion: pending.baseVersion,
+            rationale: pending.rationale,
+            publicSummary: "The policy proposal was withdrawn by its proposer before adoption.",
+            internalNote: "",
+            proposedBy: pending.proposedBy,
+            proposedAt: pending.proposedAt,
+            decidedBy: req.user._id,
+            decidedAt: new Date()
+          }
+        }
+      },
       { new: true }
     );
 
