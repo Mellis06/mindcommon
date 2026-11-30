@@ -1429,7 +1429,7 @@
         '<div class="span-2"><label for="research-methods">Methods and safeguards</label><textarea id="research-methods" name="methodsSummary" rows="3" minlength="40" maxlength="1800" required placeholder="Describe the proposed approach, safeguards, roles, and how the work will remain within the declared scope."></textarea></div>' +
         '<div class="span-2"><label>Permitted data categories in this prototype</label><p class="field-hint">Only synthetic/demo categories are available. No clinical notes, real participant records, or direct identifiers can be requested.</p>' +
         '<div class="research-category-grid">' + categories.map(([value, label]) =>
-          '<label class="policy-check"><input type="checkbox" name="dataCategories" value="' + value + '"> <span>' + escapeHtml(label) + '</span></label>'
+          '<label class="policy-check research-category-option"><input type="checkbox" name="dataCategories" value="' + value + '"> <span>' + escapeHtml(label) + '</span></label>'
         ).join("") + '</div></div>' +
         '<div><label for="research-retention">Maximum retention (days)</label><input id="research-retention" type="number" name="retentionDays" min="1" max="365" value="90" required></div>' +
         '<div><label for="research-ethics">External ethics position (as reported)</label><select id="research-ethics" name="ethicsPosition"><option value="pending">Pending</option><option value="not-assessed">Not assessed</option><option value="approval-reported">Approval reported by applicant</option><option value="not-required-reported">Not required, as reported by applicant</option></select></div>' +
@@ -1498,7 +1498,7 @@
             '<strong>Choose whether to participate in this synthetic research demonstration</strong>' +
             '<p class="field-hint">Read the protocol summary, questions, methods and output plan above. Consent is optional and specific to the listed categories and this protocol version.</p>' +
             '<div class="research-category-grid">' + protocol.dataCategories.map(category =>
-              '<label class="policy-check"><input type="checkbox" name="consentCategories" value="' + escapeHtml(category) + '"> <span>' + escapeHtml(categoryLabels[category] || category) + '</span></label>'
+              '<label class="policy-check research-category-option"><input type="checkbox" name="consentCategories" value="' + escapeHtml(category) + '"> <span>' + escapeHtml(categoryLabels[category] || category) + '</span></label>'
             ).join("") + '</div>' +
             '<label>Notice version</label><input name="noticeVersion" value="mindcommon-research-consent-v0.9" maxlength="40" required>' +
             '<label class="policy-check"><input type="checkbox" name="affirmativeChoice" required> I choose to grant the selected protocol-specific synthetic-demo consent</label>' +
