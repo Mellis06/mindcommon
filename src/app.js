@@ -870,6 +870,182 @@
     }
   }
 
+  async function refreshRepresentation(message) {
+    try {
+      await loadData();
+      render();
+      if (message) flash(message);
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  async function submitMembership(form) {
+    const values = new FormData(form);
+    const body = {
+      communityName: values.get("communityName"),
+      participationType: values.get("participationType"),
+      reason: values.get("reason")
+    };
+    setBusy(form, true);
+    try {
+      await api("/representation/memberships", { method: "POST", body });
+      await refreshRepresentation("Membership request submitted for review.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function reviewMembership(form) {
+    const values = new FormData(form);
+    const body = {
+      status: values.get("status"),
+      note: values.get("note"),
+      publicSummary: values.get("publicSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/representation/memberships/" + encodeURIComponent(form.dataset.membershipReview) + "/review", { method: "POST", body });
+      await refreshRepresentation("Membership decision recorded in the decision register.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function leaveMembership(id) {
+    if (!window.confirm("Leave this community membership? Your membership record will remain in the history.")) return;
+    try {
+      await api("/representation/memberships/" + encodeURIComponent(id) + "/leave", { method: "POST" });
+      await refreshRepresentation("Your membership has been marked as left.");
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  async function submitNomination(form) {
+    const values = new FormData(form);
+    const body = {
+      membershipId: form.dataset.nominationMembership,
+      roleTitle: values.get("roleTitle"),
+      mandate: values.get("mandate"),
+      selectionMethod: values.get("selectionMethod"),
+      selectionDescription: values.get("selectionDescription")
+    };
+    setBusy(form, true);
+    try {
+      await api("/representation/nominations", { method: "POST", body });
+      await refreshRepresentation("Self-nomination submitted. Complete your conflict-of-interest declaration next.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function withdrawNomination(id) {
+    if (!window.confirm("Withdraw this pending nomination?")) return;
+    try {
+      await api("/representation/nominations/" + encodeURIComponent(id) + "/withdraw", { method: "POST" });
+      await refreshRepresentation("Your nomination has been withdrawn.");
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  async function submitConflictDeclaration(form) {
+    const values = new FormData(form);
+    const hasConflict = values.get("hasConflict") === "yes";
+    const body = {
+      hasConflict,
+      category: hasConflict ? values.get("category") : null,
+      description: hasConflict ? values.get("description") : "",
+      mitigationPlan: hasConflict ? values.get("mitigationPlan") : ""
+    };
+    setBusy(form, true);
+    try {
+      await api("/representation/nominations/" + encodeURIComponent(form.dataset.conflictNomination) + "/conflict-declaration", { method: "POST", body });
+      await refreshRepresentation("Conflict-of-interest declaration saved for authorised review.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function reviewConflict(form) {
+    const values = new FormData(form);
+    const body = { status: values.get("status"), note: values.get("note") };
+    setBusy(form, true);
+    try {
+      await api("/representation/conflicts/" + encodeURIComponent(form.dataset.conflictReview) + "/review", { method: "POST", body });
+      await refreshRepresentation("Conflict-of-interest review recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function decideNomination(form) {
+    const values = new FormData(form);
+    const body = {
+      status: values.get("status"),
+      note: values.get("note"),
+      publicSummary: values.get("publicSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/representation/nominations/" + encodeURIComponent(form.dataset.nominationDecision) + "/decision", { method: "POST", body });
+      await refreshRepresentation("Representative decision recorded in the decision register.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitAppeal(form) {
+    const values = new FormData(form);
+    const body = {
+      grounds: values.get("grounds"),
+      statement: values.get("statement"),
+      requestedOutcome: values.get("requestedOutcome")
+    };
+    setBusy(form, true);
+    try {
+      await api("/representation/decisions/" + encodeURIComponent(form.dataset.appealDecision) + "/appeals", { method: "POST", body });
+      await refreshRepresentation("Your appeal has been submitted.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function reviewAppeal(form) {
+    const values = new FormData(form);
+    const status = values.get("status");
+    const body = {
+      status,
+      note: values.get("note")
+    };
+    const implementationNote = String(values.get("implementationNote") || "").trim();
+    if (status === "varied") body.implementationNote = implementationNote;
+    setBusy(form, true);
+    try {
+      await api("/representation/appeals/" + encodeURIComponent(form.dataset.appealReview) + "/review", { method: "POST", body });
+      await refreshRepresentation("Appeal outcome recorded as a new decision.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
   async function submitPasswordChange(form) {
     const values = new FormData(form);
     const currentPassword = values.get("currentPassword");
@@ -999,7 +1175,23 @@
       return;
     }
 
+    const leaveButton = event.target.closest("[data-leave-membership]");
+    if (leaveButton) {
+      await leaveMembership(leaveButton.dataset.leaveMembership);
+      return;
+    }
+
+    const withdrawButton = event.target.closest("[data-withdraw-nomination]");
+    if (withdrawButton) {
+      await withdrawNomination(withdrawButton.dataset.withdrawNomination);
+      return;
+    }
+
     const action = event.target.closest("[data-action]");
+    if (action && action.dataset.action === "refresh-representation") {
+      await refreshRepresentation("Community representation records refreshed.");
+      return;
+    }
     if (action && action.dataset.action === "refresh-users" && state.user?.role === "admin") {
       try {
         await loadAdminUsers(state.adminPagination.page);
@@ -1020,6 +1212,14 @@
 
     if (form.id === "auth-form") await submitAuth(form);
     else if (form.id === "request-form") await submitRequest(form);
+    else if (form.id === "membership-form") await submitMembership(form);
+    else if (form.matches("[data-membership-review]")) await reviewMembership(form);
+    else if (form.matches("[data-nomination-membership]")) await submitNomination(form);
+    else if (form.matches("[data-conflict-nomination]")) await submitConflictDeclaration(form);
+    else if (form.matches("[data-conflict-review]")) await reviewConflict(form);
+    else if (form.matches("[data-nomination-decision]")) await decideNomination(form);
+    else if (form.matches("[data-appeal-decision]")) await submitAppeal(form);
+    else if (form.matches("[data-appeal-review]")) await reviewAppeal(form);
     else if (form.id === "governance-proposal-form") await submitGovernanceProposal(form);
     else if (form.matches("[data-governance-response]")) await submitGovernanceResponse(form);
     else if (form.matches("[data-governance-moderation]")) await submitGovernanceModeration(form);
