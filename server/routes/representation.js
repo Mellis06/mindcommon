@@ -47,6 +47,7 @@ function publicDecision(decision, userId) {
     publicSummary: decision.publicSummary,
     outcome: decision.outcome,
     decidedAt: decision.decidedAt,
+    decidingRole: decision.decidedBy && decision.decidedBy.role ? decision.decidedBy.role : "moderator",
     appealOpen: Boolean(decision.appealOpen),
     appealDeadline: decision.appealDeadline || null,
     canAppeal
@@ -189,7 +190,7 @@ router.post("/memberships/:id/review", requireRole("admin"), validateBody(member
       subjectId: membership._id,
       communityName: membership.communityName,
       title: "Community membership request",
-      publicSummary: note,
+      publicSummary: req.validatedBody.publicSummary,
       outcome: status,
       affectedUserId: membership.userId,
       decidedBy: req.user._id,
@@ -374,7 +375,7 @@ router.post("/nominations/:id/decision", requireRole("reviewer", "admin"), valid
       subjectId: updated._id,
       communityName: updated.communityName,
       title: updated.roleTitle + " nomination",
-      publicSummary: note,
+      publicSummary: req.validatedBody.publicSummary,
       outcome: status,
       affectedUserId: updated.userId,
       decidedBy: req.user._id,
@@ -513,7 +514,7 @@ router.post("/conflicts/:id/review", requireRole("reviewer", "admin"), validateB
       subjectId: updated._id,
       communityName: updated.communityName,
       title: "Conflict-of-interest review",
-      publicSummary: req.validatedBody.note,
+      publicSummary: "A conflict-of-interest declaration was reviewed. The recorded outcome is " + updated.reviewStatus + ". Case-specific disclosure details are restricted to the candidate and authorised reviewers.",
       outcome: updated.reviewStatus,
       affectedUserId: updated.userId,
       decidedBy: req.user._id,
@@ -539,6 +540,7 @@ router.get("/decisions", async (req, res, next) => {
     const decisions = await GovernanceDecision.find({})
       .sort({ decidedAt: -1 })
       .limit(100)
+      .populate("decidedBy", "role")
       .lean();
     res.json({ decisions: decisions.map((decision) => publicDecision(decision, req.user._id)) });
   } catch (error) {
