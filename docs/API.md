@@ -510,3 +510,6 @@ The versioned community policy adds:
 \`\`\`
 
 Community review is mandatory and cannot be disabled. Access duration may be configured from 1 to 365 days. The review period may be configured from 0 to 90 days. Older policy records receive these defaults when the research section is absent.
+
+
+Consent eligibility counts include only other active members of the protocol community. The protocol applicant cannot grant participant consent for their own protocol; the applicant's record is excluded from the participant count. Participants who leave the community are not counted in later access checks.
