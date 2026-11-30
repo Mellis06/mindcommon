@@ -364,15 +364,7 @@ const researchProtocolSchema = z.object({
   ethicsPosition: z.enum(["approval-reported", "not-required-reported", "pending", "not-assessed"]),
   ethicsReference: z.string().trim().max(300).default(""),
   benefitCommitments: z.array(benefitCommitmentSchema).max(10).default([])
-}).strict().superRefine((value, context) => {
-  if (value.ethicsPosition === "approval-reported" && value.ethicsReference.trim().length < 5) {
-    context.addIssue({
-      code: "custom",
-      path: ["ethicsReference"],
-      message: "Provide the reference reported by the applicant for the external ethics decision."
-    });
-  }
-});
+}).strict();
 
 const researchProtocolReviewSchema = z.object({
   status: z.enum(["approved", "rejected"]),
