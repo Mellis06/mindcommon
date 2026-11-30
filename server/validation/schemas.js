@@ -207,6 +207,19 @@ const communityPolicyConfigurationSchema = z.object({
     attendanceRecordRequired: true,
     resolutionsRequireAgendaItem: true,
     minimumMeetingNoticeHours: 24
+  }),
+  research: z.object({
+    communityReviewRequired: z.literal(true),
+    benefitSharingRequired: z.boolean(),
+    ethicsReferenceRequired: z.boolean(),
+    maximumAccessDurationDays: z.number().int().min(1).max(365),
+    minimumProtocolReviewDays: z.number().int().min(0).max(90)
+  }).strict().default({
+    communityReviewRequired: true,
+    benefitSharingRequired: true,
+    ethicsReferenceRequired: true,
+    maximumAccessDurationDays: 90,
+    minimumProtocolReviewDays: 0
   })
 }).strict();
 
