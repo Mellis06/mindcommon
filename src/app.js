@@ -848,7 +848,7 @@
   function viewOperations() {
     const moderator = ["reviewer", "admin"].includes(state.user.role);
     const communityMap = new Map();
-    if (moderator) {
+    if (state.user.role === "admin") {
       state.communityPolicies.forEach(policy => communityMap.set(policy.communityKey, {
         communityKey: policy.communityKey,
         communityName: policy.communityName
@@ -1768,7 +1768,7 @@
   function defaultOperationsCommunityKey() {
     if (state.operationsCommunityKey) return state.operationsCommunityKey;
     const moderator = ["reviewer", "admin"].includes(state.user?.role);
-    if (moderator && state.communityPolicies.length) return state.communityPolicies[0].communityKey;
+    if (state.user?.role === "admin" && state.communityPolicies.length) return state.communityPolicies[0].communityKey;
     const membership = state.memberships.find(item => item.status === "active");
     return membership ? membership.communityKey : "";
   }
