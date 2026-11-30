@@ -667,6 +667,21 @@
       const appeal = configuration.appeals.enabled
         ? (configuration.appeals.windowDays ? configuration.appeals.windowDays + "-day appeal window" : "Appeals enabled; no fixed deadline")
         : "Appeals disabled for new decisions under this version";
+      const operations = {
+        agendaRequired: true,
+        minutesRequired: true,
+        attendanceRecordRequired: true,
+        resolutionsRequireAgendaItem: true,
+        minimumMeetingNoticeHours: 24,
+        ...(configuration.operations || {})
+      };
+      const operationsText = [
+        operations.agendaRequired ? "agenda required" : "agenda optional",
+        operations.minutesRequired ? "minutes required" : "minutes optional",
+        operations.attendanceRecordRequired ? "attendance register required" : "attendance register optional",
+        operations.resolutionsRequireAgendaItem ? "resolutions linked to agenda" : "agenda link optional",
+        operations.minimumMeetingNoticeHours === null ? "no minimum notice" : operations.minimumMeetingNoticeHours + "h minimum notice"
+      ].join(" · ");
       return '<dl class="policy-facts">' +
         '<div><dt>Membership</dt><dd>' + escapeHtml(membershipMode) + '</dd></div>' +
         '<div><dt>Eligible participation types</dt><dd>' + escapeHtml(types) + '</dd></div>' +
@@ -674,6 +689,7 @@
         '<div><dt>Nomination and term</dt><dd>' + (configuration.representation.selfNominationAllowed ? "Self-nomination enabled" : "Self-nomination disabled") + ' · ' + escapeHtml(term) + '</dd></div>' +
         '<div><dt>Decision methods</dt><dd>' + escapeHtml(decisions) + '</dd></div>' +
         '<div><dt>Appeals</dt><dd>' + escapeHtml(appeal) + '</dd></div>' +
+        '<div><dt>Meeting operations</dt><dd>' + escapeHtml(operationsText) + '</dd></div>' +
         '</dl><p class="policy-eligibility">' + escapeHtml(configuration.membership.eligibilityStatement) + '</p>' +
         '<p class="field-hint">' + escapeHtml(configuration.decisionMaking.processDescription) + '</p>' +
         '<p class="policy-safeguard">Mandatory safeguards: conflict-of-interest declaration and independent review remain enabled.</p>';
@@ -759,7 +775,13 @@
         '<div class="span-2"><h3>Appeals</h3></div>' +
         '<div class="span-2"><label class="policy-check"><input type="checkbox" name="appealsEnabled"' + (initial.appeals.enabled ? " checked" : "") + '> Allow appeals against eligible governance decisions</label></div>' +
         '<div><label for="policy-appeal-window">Appeal window (days)</label><input id="policy-appeal-window" type="number" name="appealWindowDays" min="1" max="365" value="' + (initial.appeals.windowDays ?? "") + '" placeholder="No fixed deadline"></div>' +
-        '<div class="span-2"><div class="policy-safeguard"><strong>Mandatory safeguards</strong><p>Conflict-of-interest declarations and independent review remain required. These protections cannot be disabled in this prototype.</p></div></div>' +
+        '<div class="span-2"><h3>Meeting and accountability rules</h3><p class="field-hint">These rules are checked when meetings are scheduled, attendance is finalised, minutes are published and resolutions are recorded.</p></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="agendaRequired"' + (initial.operations.agendaRequired ? " checked" : "") + '> Require a published agenda for meetings</label></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="minutesRequired"' + (initial.operations.minutesRequired ? " checked" : "") + '> Require a public minutes summary before completing a meeting</label></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="attendanceRecordRequired"' + (initial.operations.attendanceRecordRequired ? " checked" : "") + '> Require a finalised attendance register before completing a meeting</label></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="resolutionsRequireAgendaItem"' + (initial.operations.resolutionsRequireAgendaItem ? " checked" : "") + '> Require each resolution to refer to a published agenda item</label></div>' +
+        '<div><label for="policy-meeting-notice">Minimum meeting notice (hours)</label><input id="policy-meeting-notice" type="number" name="minimumMeetingNoticeHours" min="0" max="720" value="' + (initial.operations.minimumMeetingNoticeHours ?? "") + '" placeholder="24"></div>' +
+        '<div class="span-2"><div class="policy-safeguard"><strong>Mandatory safeguards</strong><p>Conflict-of-interest declarations and independent review remain required. These protections cannot be disabled in this prototype.</p></div></div>'
         '<div class="span-2"><label for="policy-rationale">Why is this policy being proposed or changed?</label><textarea id="policy-rationale" name="rationale" rows="3" minlength="30" maxlength="1200" required placeholder="Describe the community need and how the proposed rules were developed."></textarea></div>' +
         '<div class="span-2 form-footer"><p class="field-hint">Submitting creates a pending version. A different authorised reviewer must record the community adoption method and public summary before it becomes active.</p><button class="btn" type="submit">Submit policy proposal</button></div>' +
         '</form></section>'
@@ -1143,12 +1165,24 @@
         processDescription: "The community should explain how decisions are discussed, who participates, how reasons are recorded, and how disagreement is handled."
       },
       conflicts: { declarationRequired: true, independentReviewRequired: true },
-      appeals: { enabled: true, windowDays: null }
+      appeals: { enabled: true, windowDays: null },
+      operations: {
+        agendaRequired: true,
+        minutesRequired: true,
+        attendanceRecordRequired: true,
+        resolutionsRequireAgendaItem: true,
+        minimumMeetingNoticeHours: 24
+      }
     };
   }
 
   function populateCommunityPolicyForm(form, configuration) {
-    const config = configuration || defaultCommunityPolicyConfiguration();
+    const defaults = defaultCommunityPolicyConfiguration();
+    const config = {
+      ...defaults,
+      ...(configuration || {}),
+      operations: { ...defaults.operations, ...((configuration && configuration.operations) || {}) }
+    };
     const setValue = (name, value) => {
       const field = form.elements.namedItem(name);
       if (field) field.value = value === null || value === undefined ? "" : String(value);
@@ -1176,6 +1210,11 @@
     setValue("processDescription", config.decisionMaking.processDescription);
     setChecked("appealsEnabled", config.appeals.enabled);
     setValue("appealWindowDays", config.appeals.windowDays);
+    setChecked("agendaRequired", config.operations.agendaRequired);
+    setChecked("minutesRequired", config.operations.minutesRequired);
+    setChecked("attendanceRecordRequired", config.operations.attendanceRecordRequired);
+    setChecked("resolutionsRequireAgendaItem", config.operations.resolutionsRequireAgendaItem);
+    setValue("minimumMeetingNoticeHours", config.operations.minimumMeetingNoticeHours);
   }
 
   async function refreshRepresentation(message) {
@@ -1422,6 +1461,13 @@
       appeals: {
         enabled: appealsEnabled,
         windowDays: appealsEnabled ? readNumber("appealWindowDays") : null
+      },
+      operations: {
+        agendaRequired: values.get("agendaRequired") === "on",
+        minutesRequired: values.get("minutesRequired") === "on",
+        attendanceRecordRequired: values.get("attendanceRecordRequired") === "on",
+        resolutionsRequireAgendaItem: values.get("resolutionsRequireAgendaItem") === "on",
+        minimumMeetingNoticeHours: readNumber("minimumMeetingNoticeHours")
       }
     };
     const body = {
