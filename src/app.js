@@ -1438,6 +1438,7 @@
     policies: { title: "Governance policies", render: viewPolicies },
     decisions: { title: "Decision register & appeals", render: viewDecisions },
     operations: { title: "Meetings & operations", render: viewOperations },
+    research: { title: "Research & data access", render: viewResearch },
     users: { title: "User management", render: viewUsers },
     "change-password": { title: "Change password", render: viewChangePassword }
   };
@@ -1971,6 +1972,292 @@
     }
   }
 
+  function defaultResearchCommunityKey() {
+    if (state.researchCommunityKey) return state.researchCommunityKey;
+    const membership = state.memberships.find(item => item.status === "active");
+    if (membership) return membership.communityKey;
+    const moderator = ["reviewer", "admin"].includes(state.user?.role);
+    return moderator && state.communityPolicies.length ? state.communityPolicies[0].communityKey : "";
+  }
+
+  async function loadResearchContext(communityKey) {
+    const key = String(communityKey || "").trim().toLocaleLowerCase();
+    state.researchCommunityKey = key;
+    if (!key) {
+      state.researchReport = null;
+      return;
+    }
+    const result = await api("/research/report/" + encodeURIComponent(key));
+    state.researchReport = result.report || null;
+  }
+
+  async function refreshResearch(message) {
+    try {
+      await loadData();
+      if (state.researchCommunityKey) await loadResearchContext(state.researchCommunityKey);
+      render();
+      if (message) flash(message);
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  function collectResearchCommitments(values) {
+    const commitments = [];
+    for (let index = 1; index <= 2; index += 1) {
+      const title = String(values.get("benefitTitle" + index) || "").trim();
+      const description = String(values.get("benefitDescription" + index) || "").trim();
+      const beneficiary = String(values.get("benefitBeneficiary" + index) || "").trim();
+      const dueAt = String(values.get("benefitDueAt" + index) || "").trim();
+      if (!title && !description && !beneficiary && !dueAt) continue;
+      if (!title || !description || !beneficiary || !dueAt) {
+        throw new Error("Complete every field for each benefit commitment, or leave the optional commitment blank.");
+      }
+      commitments.push({ title, description, beneficiary, dueAt: formDateToIso(dueAt) });
+    }
+    return commitments;
+  }
+
+  async function submitResearchProposal(form) {
+    const values = new FormData(form);
+    const commitments = collectResearchCommitments(values);
+    const membership = state.memberships.find(item =>
+      item.communityKey === state.researchCommunityKey && item.isMine && item.status === "active"
+    );
+    if (!membership) {
+      flash("An active membership in this community is required to sponsor a research proposal.", "error");
+      return;
+    }
+    const body = {
+      communityName: membership.communityName,
+      title: values.get("title"),
+      publicSummary: values.get("publicSummary"),
+      researchQuestion: values.get("researchQuestion"),
+      methodologySummary: values.get("methodologySummary"),
+      purpose: values.get("purpose"),
+      leadResearcher: values.get("leadResearcher"),
+      leadOrganisation: values.get("leadOrganisation"),
+      dataScope: "synthetic-demo",
+      dataCategories: values.getAll("dataCategories"),
+      accessMode: values.get("accessMode"),
+      requestedDurationDays: Number(values.get("requestedDurationDays")),
+      retentionAndDeletionPlan: values.get("retentionAndDeletionPlan"),
+      securityAndMinimisationPlan: values.get("securityAndMinimisationPlan"),
+      participantSafeguardsPlan: values.get("participantSafeguardsPlan"),
+      futureRealDataBoundaryAcknowledged: values.get("futureRealDataBoundaryAcknowledged") === "on",
+      benefitPlan: {
+        communityBenefitSummary: values.get("communityBenefitSummary"),
+        returnOutputs: values.get("returnOutputs"),
+        capacityBuilding: values.get("capacityBuilding"),
+        communityOversight: values.get("communityOversight"),
+        commitments
+      }
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/proposals", { method: "POST", body });
+      await refreshResearch("Research proposal submitted for independent community review.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitCommunityResearchReview(form) {
+    const values = new FormData(form);
+    const body = {
+      outcome: values.get("outcome"),
+      decisionMethod: values.get("decisionMethod"),
+      publicSummary: values.get("publicSummary"),
+      internalNote: values.get("internalNote")
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/proposals/" + encodeURIComponent(form.dataset.communityResearchReview) + "/community-review", {
+        method: "POST", body
+      });
+      await refreshResearch("Community research decision recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitResearchEthicsEvidence(form) {
+    const values = new FormData(form);
+    const body = {
+      status: values.get("status"),
+      bodyName: values.get("bodyName"),
+      evidenceReference: values.get("evidenceReference"),
+      determinationSummary: values.get("determinationSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/proposals/" + encodeURIComponent(form.dataset.researchEthics) + "/ethics-evidence", {
+        method: "POST", body
+      });
+      await refreshResearch("External ethics determination evidence recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function countersignResearchAgreement(form) {
+    const values = new FormData(form);
+    setBusy(form, true);
+    try {
+      await api("/research/proposals/" + encodeURIComponent(form.dataset.researchCountersign) + "/agreement/countersign", {
+        method: "POST",
+        body: { acknowledgement: values.get("acknowledgement") }
+      });
+      await refreshResearch("Independent prototype agreement acknowledgement recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function reviewResearchAccess(form) {
+    const values = new FormData(form);
+    const body = {
+      outcome: values.get("outcome"),
+      decisionNote: values.get("decisionNote"),
+      publicSummary: values.get("publicSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/proposals/" + encodeURIComponent(form.dataset.researchAccessReview) + "/access-review", {
+        method: "POST", body
+      });
+      await refreshResearch("Final research access review recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitResearchUsageReport(form) {
+    const values = new FormData(form);
+    const body = {
+      periodStart: formDateToIso(values.get("periodStart")),
+      periodEnd: formDateToIso(values.get("periodEnd")),
+      syntheticRecordsUsed: Number(values.get("syntheticRecordsUsed")),
+      purposeComplianceConfirmed: true,
+      publicOutputSummary: values.get("publicOutputSummary"),
+      benefitProgressSummary: values.get("benefitProgressSummary"),
+      incidentReported: values.get("incidentReported") === "on",
+      incidentSummary: values.get("incidentReported") === "on" ? values.get("incidentSummary") : "",
+      containsPersonalData: false
+    };
+    setBusy(form, true);
+    try {
+      const result = await api("/research/grants/" + encodeURIComponent(form.dataset.researchUsageReport) + "/usage-reports", {
+        method: "POST", body
+      });
+      await refreshResearch(result.message || "Usage report submitted.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function reviewResearchUsageReport(form) {
+    const values = new FormData(form);
+    const body = { status: values.get("status"), reviewNote: values.get("reviewNote") };
+    setBusy(form, true);
+    try {
+      await api("/research/usage-reports/" + encodeURIComponent(form.dataset.reviewResearchReport) + "/review", {
+        method: "POST", body
+      });
+      await refreshResearch("Usage report review recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function updateResearchBenefit(form) {
+    const values = new FormData(form);
+    const body = { status: values.get("status"), note: values.get("note") };
+    setBusy(form, true);
+    try {
+      await api("/research/benefit-commitments/" + encodeURIComponent(form.dataset.benefitProgress) + "/update", {
+        method: "POST", body
+      });
+      await refreshResearch("Community benefit commitment updated.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function performResearchAction(button) {
+    const id = button.dataset.acceptResearchAgreement || button.dataset.activateResearch ||
+      button.dataset.withdrawResearch || button.dataset.revokeResearchGrant || button.dataset.suspendResearchGrant;
+    if (!id) return;
+
+    if (button.dataset.acceptResearchAgreement) {
+      if (!window.confirm("Acknowledge the MINDCOMMON v0.9 prototype data-use conditions? This is not an electronic legal signature.")) return;
+      try {
+        await api("/research/proposals/" + encodeURIComponent(id) + "/agreement/accept", { method: "POST" });
+        await refreshResearch("Prototype data-use conditions acknowledged.");
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
+    if (button.dataset.activateResearch) {
+      if (!window.confirm("Activate a time-limited synthetic-demo governance grant? This does not release or expose any dataset.")) return;
+      try {
+        const result = await api("/research/proposals/" + encodeURIComponent(id) + "/activate", { method: "POST" });
+        await refreshResearch(result.message || "Synthetic-demo grant activated.");
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
+    if (button.dataset.withdrawResearch) {
+      if (!window.confirm("Withdraw this research proposal? Any active grant attached to it will be revoked.")) return;
+      try {
+        await api("/research/proposals/" + encodeURIComponent(id) + "/withdraw", { method: "POST" });
+        await refreshResearch("Research proposal withdrawn.");
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
+    const reason = window.prompt(button.dataset.suspendResearchGrant
+      ? "Explain why this grant should be suspended."
+      : "Explain why this grant should be revoked.");
+    if (!reason || reason.trim().length < 30) {
+      flash("Enter a reason of at least 30 characters.", "error");
+      return;
+    }
+    try {
+      if (button.dataset.suspendResearchGrant) {
+        await api("/research/grants/" + encodeURIComponent(id) + "/suspend", { method: "POST", body: { reason: reason.trim() } });
+        await refreshResearch("Research grant suspended.");
+      } else {
+        await api("/research/grants/" + encodeURIComponent(id) + "/revoke", { method: "POST", body: { reason: reason.trim() } });
+        await refreshResearch("Research grant revoked.");
+      }
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
   async function refreshRepresentation(message) {
     try {
       await loadData();
@@ -2363,6 +2650,16 @@
 
 
   document.addEventListener("change", async event => {
+    const researchCommunity = event.target.closest('select[data-research-community]');
+    if (researchCommunity) {
+      try {
+        await loadResearchContext(researchCommunity.value);
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
     const operationsCommunity = event.target.closest('select[data-operations-community]');
     if (operationsCommunity) {
       try {
@@ -2416,6 +2713,14 @@
           try {
             const key = defaultOperationsCommunityKey();
             if (key) await loadOperationsContext(key);
+          } catch (error) {
+            handleApiError(error);
+          }
+        }
+        if (nav.dataset.view === "research") {
+          try {
+            const key = defaultResearchCommunityKey();
+            if (key) await loadResearchContext(key);
           } catch (error) {
             handleApiError(error);
           }
@@ -2507,7 +2812,19 @@
       return;
     }
 
+    const researchAction = event.target.closest(
+      "[data-accept-research-agreement], [data-activate-research], [data-withdraw-research], [data-revoke-research-grant], [data-suspend-research-grant]"
+    );
+    if (researchAction) {
+      await performResearchAction(researchAction);
+      return;
+    }
+
     const action = event.target.closest("[data-action]");
+    if (action && action.dataset.action === "refresh-research") {
+      await refreshResearch("Research governance workspace refreshed.");
+      return;
+    }
     if (action && action.dataset.action === "refresh-operations") {
       await refreshOperations("Meetings and operations refreshed.");
       return;
@@ -2547,6 +2864,14 @@
     else if (form.matches("[data-meeting-resolution]")) await submitOperationsResolution(form);
     else if (form.matches("[data-create-action]")) await createOperationsAction(form);
     else if (form.matches("[data-update-action]")) await updateOperationsAction(form);
+    else if (form.id === "research-proposal-form") await submitResearchProposal(form);
+    else if (form.matches("[data-community-research-review]")) await submitCommunityResearchReview(form);
+    else if (form.matches("[data-research-ethics]")) await submitResearchEthicsEvidence(form);
+    else if (form.matches("[data-research-countersign]")) await countersignResearchAgreement(form);
+    else if (form.matches("[data-research-access-review]")) await reviewResearchAccess(form);
+    else if (form.matches("[data-research-usage-report]")) await submitResearchUsageReport(form);
+    else if (form.matches("[data-review-research-report]")) await reviewResearchUsageReport(form);
+    else if (form.matches("[data-benefit-progress]")) await updateResearchBenefit(form);
     else if (form.id === "membership-form") await submitMembership(form);
     else if (form.matches("[data-membership-review]")) await reviewMembership(form);
     else if (form.matches("[data-nomination-membership]")) await submitNomination(form);
