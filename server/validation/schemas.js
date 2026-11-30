@@ -209,6 +209,12 @@ const communityPolicyActivationSchema = z.object({
   adoptionSummary: z.string().trim().min(30).max(800)
 }).strict();
 
+const communityPolicyRejectionSchema = z.object({
+  note: z.string().trim().min(20).max(800),
+  publicSummary: z.string().trim().min(30).max(800),
+  decisionMethod: z.enum(decisionMethods).optional()
+}).strict();
+
 module.exports = {
   purposes,
   registerSchema,
@@ -232,6 +238,7 @@ module.exports = {
   communityPolicyConfigurationSchema,
   communityPolicyProposalSchema,
   communityPolicyActivationSchema,
+  communityPolicyRejectionSchema,
   decisionMethods,
   selectionMethods,
   participationTypes
