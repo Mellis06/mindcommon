@@ -81,7 +81,7 @@ function decisionMethodsAtVersion(policy, version) {
   return Array.isArray(methods) && methods.length ? methods : DECISION_METHODS;
 }
 
-function safeMeeting(meeting, counts, creatorName) {
+function safeMeeting(meeting, counts, creatorName, currentUserId) {
   return {
     id: meeting._id.toString(),
     communityName: meeting.communityName,
@@ -96,6 +96,7 @@ function safeMeeting(meeting, counts, creatorName) {
     status: meeting.status,
     policyVersion: Number(meeting.policyVersion || 0),
     createdByName: creatorName || "Community member",
+    createdByMe: Boolean(meeting.createdBy && currentUserId && meeting.createdBy.toString() === currentUserId.toString()),
     scheduledAt: meeting.scheduledAt || null,
     attendanceFinalizedAt: meeting.attendanceFinalizedAt || null,
     minutesSummary: meeting.minutesSummary || "",
@@ -132,10 +133,14 @@ async function loadMeetingAttendanceCounts(meetingIds) {
   return counts;
 }
 
-function publicAction(action, ownerName) {
+function publicAction(action, ownerName, currentUserId, moderator) {
   const latest = Array.isArray(action.updates) && action.updates.length
     ? action.updates[action.updates.length - 1]
     : null;
+  const populatedOwnerId = action.ownerUserId && action.ownerUserId._id
+    ? action.ownerUserId._id
+    : action.ownerUserId;
+  const ownerId = populatedOwnerId.toString();
   return {
     id: action._id.toString(),
     meetingId: action.meetingId.toString(),
@@ -144,7 +149,7 @@ function publicAction(action, ownerName) {
     communityKey: action.communityKey,
     title: action.title,
     description: action.description,
-    ownerUserId: action.ownerUserId.toString(),
+    ownerUserId: ownerId,
     ownerName: ownerName || "Community member",
     dueAt: action.dueAt,
     status: action.status,
@@ -158,7 +163,8 @@ function publicAction(action, ownerName) {
       note: update.note,
       updatedAt: update.updatedAt
     })),
-    canUpdate: action.ownerUserId.toString() === String(action._requestingUserId || "") || Boolean(action._isModerator),
+    canUpdate: ownerId === currentUserId.toString() || Boolean(moderator),
+    canModerate: Boolean(moderator),
     createdAt: action.createdAt,
     completedAt: action.completedAt || null
   };
@@ -190,7 +196,8 @@ router.get("/meetings", async (req, res, next) => {
       meetings: meetings.map((meeting) => safeMeeting(
         meeting,
         counts.get(meeting._id.toString()),
-        meeting.createdBy && meeting.createdBy.name
+        meeting.createdBy && meeting.createdBy.name,
+        req.user._id
       ))
     });
   } catch (error) {
@@ -257,7 +264,7 @@ router.post("/meetings", validateBody(createMeetingSchema), async (req, res, nex
     });
 
     res.status(201).json({
-      meeting: safeMeeting(meeting.toObject(), null, req.user.name),
+      meeting: safeMeeting(meeting.toObject(), null, req.user.name, req.user._id),
       message: moderator ? "Meeting scheduled." : "Meeting proposal submitted for community review."
     });
   } catch (error) {
@@ -325,7 +332,7 @@ router.post("/meetings/:id/schedule", requireRole("reviewer", "admin"), validate
       details: { policyVersion }
     });
 
-    res.json({ meeting: safeMeeting(updated.toObject(), null, "Community member"), message: "Meeting scheduled under the current community policy." });
+    res.json({ meeting: safeMeeting(updated.toObject(), null, "Community member", req.user._id), message: "Meeting scheduled under the current community policy." });
   } catch (error) {
     next(error);
   }
@@ -672,14 +679,10 @@ router.get("/actions", async (req, res, next) => {
     res.json({
       actions: actions.map((action) => publicAction(
         action,
-        action.ownerUserId && action.ownerUserId.name
-      )).map((action) => ({
-        ...action,
-        canUpdate: false
-      })).map((action) => ({
-        ...action,
-        canUpdate: action.ownerUserId === req.user._id.toString() || isModerator(req.user)
-      }))
+        action.ownerUserId && action.ownerUserId.name,
+        req.user._id.toString(),
+        isModerator(req.user)
+      ))
     });
   } catch (error) {
     next(error);
