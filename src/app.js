@@ -379,7 +379,7 @@
     $("#app-shell").hidden = false;
     $("#auth-shell").hidden = true;
     $("#page-title").textContent = views[state.view].title;
-    $(".nav-item").forEach(button => {
+    $$(".nav-item").forEach(button => {
       const adminOnly = button.dataset.role === "admin";
       button.hidden = state.user.mustChangePassword || (adminOnly && state.user.role !== "admin");
       button.classList.toggle("active", button.dataset.view === state.view);
