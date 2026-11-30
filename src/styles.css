@@ -176,3 +176,62 @@
   .operations-community-filter{align-items:stretch}
   .operations-community-filter select{width:100%;min-width:0}
 }
+
+
+/* Research and data access governance (v0.9) */
+.research-proposal-card,.research-grant-card,.research-report-card,.research-benefit-card{background:#fff;border:1px solid #e1e9ef;border-radius:12px;padding:18px 20px;margin:0 0 13px}
+.research-proposal-card h3,.research-grant-card h3,.research-benefit-card h3{font-size:15px;color:#192d42;margin:5px 0}
+.research-proposal-card .record-head,.research-grant-card .record-head,.research-report-card .record-head,.research-benefit-card .record-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.research-proposal-card>p,.research-grant-card>p,.research-report-card>p,.research-benefit-card>p{font-size:11px;line-height:1.65;color:#5a6e82}
+.research-scope-lock{border:1px solid #f0d9a7;background:#fff8e8;color:#73551b;padding:13px 15px;border-radius:9px}
+.research-scope-lock strong{font-size:12px}
+.research-scope-lock p{font-size:11px;line-height:1.6;margin:5px 0 0}
+.research-category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.research-category-grid .policy-check{border:1px solid #e5ecf1;border-radius:8px;padding:10px}
+.research-commitment-input{border:1px solid #e4ebf0;background:#f8fafb;border-radius:9px;padding:13px;margin:8px 0;display:grid;gap:7px}
+.research-commitment-input strong{font-size:11px;color:#334c62}
+.research-commitment-input label{font-size:10px;font-weight:750;color:#54687c}
+.research-commitment-input input,.research-commitment-input textarea{width:100%;border:1px solid #dce5eb;border-radius:8px;background:#fff;padding:9px 11px;color:#1d3045;font:inherit;font-size:12px}
+.research-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:13px 0}
+.research-facts>div{border:1px solid #edf1f4;border-radius:8px;padding:9px 11px;min-width:0}
+.research-facts span{display:block;color:#8795a5;font-size:9px;text-transform:uppercase;letter-spacing:.5px;font-weight:800;margin-bottom:5px}
+.research-facts strong{display:block;color:#40566b;font-size:11px;overflow-wrap:anywhere}
+.research-public-detail{border-top:1px solid #e8eef2;margin-top:13px;padding-top:12px}
+.research-public-detail>strong{display:block;font-size:11px;color:#2d455c;margin-top:10px}
+.research-public-detail>p{font-size:11px;line-height:1.6;color:#607488;margin:4px 0 8px}
+.research-public-detail ul{padding-left:18px;margin:7px 0}
+.research-public-detail li{font-size:11px;line-height:1.5;color:#53687d;margin:8px 0}
+.research-public-detail li span{display:block;color:#8190a0;font-size:10px;margin:2px 0}
+.research-public-detail li p{margin:3px 0;color:#677b8d}
+.research-stages{border-top:1px solid #e8eef2;margin-top:14px;padding-top:12px}
+.research-stages>strong{display:block;font-size:11px;color:#2d455c;margin-bottom:9px}
+.research-stage-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.research-stage-grid>div{border:1px solid #e8eef2;border-radius:8px;padding:9px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.research-stage-grid>div>span{font-size:10px;line-height:1.4;color:#6f8091;font-weight:750}
+.research-review-form{display:grid;gap:8px;border:1px solid #e4ebf0;background:#f8fafb;border-radius:9px;padding:14px;margin-top:12px}
+.research-review-form>strong{font-size:12px;color:#253c52}
+.research-review-form>p{font-size:10px;line-height:1.55;color:#718396;margin:0}
+.research-review-form label{font-size:10px;font-weight:750;color:#506478}
+.research-review-form input,.research-review-form select,.research-review-form textarea{width:100%;border:1px solid #dce5eb;border-radius:8px;padding:9px 11px;background:#fff;color:#1d3045;font:inherit;font-size:12px;line-height:1.5}
+.research-agreement{border-left:3px solid #73bda4;background:#f0f8f5;border-radius:0 8px 8px 0;padding:13px 15px;margin-top:12px}
+.research-agreement strong{font-size:11px;color:#3c6c5d}
+.research-agreement p{font-size:11px;line-height:1.55;color:#55766b;margin:5px 0 10px}
+.research-decision-note{border-top:1px solid #edf1f4;padding-top:10px;margin-top:10px}
+.research-decision-note strong{font-size:11px;color:#40566b}
+.research-decision-note p{font-size:11px;line-height:1.55;color:#617589;margin:5px 0}
+.research-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.research-warning{border-left:3px solid #d5a451;background:#fff8e8;border-radius:0 7px 7px 0;padding:10px 12px;color:#70551f!important;font-size:10px!important}
+.research-report-summary{background:#fff;border:1px solid #e1e9ef;border-radius:12px;padding:18px 20px;margin-top:22px}
+.research-metrics{margin:12px 0}
+.research-report-card{padding:14px 16px}
+.research-report-card .record-head small{display:block;color:#8291a1;font-size:10px;margin-top:4px}
+@media(max-width:800px){
+  .research-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .research-category-grid{grid-template-columns:1fr}
+  .research-stage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  .research-proposal-card,.research-grant-card,.research-report-card,.research-benefit-card,.research-report-summary{padding:14px}
+  .research-facts{grid-template-columns:1fr}
+  .research-stage-grid{grid-template-columns:1fr 1fr}
+}
