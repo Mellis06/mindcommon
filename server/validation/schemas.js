@@ -107,6 +107,11 @@ const nominationDecisionSchema = z.object({
   }
 });
 
+const nominationEndSchema = z.object({
+  note: z.string().trim().min(20).max(600),
+  publicSummary: z.string().trim().min(20).max(500)
+}).strict();
+
 const conflictDeclarationSchema = z.object({
   hasConflict: z.boolean(),
   category: z.enum(["financial", "professional", "organisational", "personal-relationship", "other"]).nullable().optional(),
@@ -158,6 +163,7 @@ module.exports = {
   membershipReviewSchema,
   nominationSchema,
   nominationDecisionSchema,
+  nominationEndSchema,
   conflictDeclarationSchema,
   conflictReviewSchema,
   appealSchema,
