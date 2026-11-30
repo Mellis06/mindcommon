@@ -652,6 +652,20 @@
       appeals: {
         enabled: true,
         windowDays: null
+      },
+      operations: {
+        agendaRequired: true,
+        minutesRequired: true,
+        attendanceRecordRequired: true,
+        resolutionsRequireAgendaItem: true,
+        minimumMeetingNoticeHours: 24
+      },
+      research: {
+        communityReviewRequired: true,
+        benefitSharingRequired: true,
+        ethicsReferenceRequired: true,
+        maximumAccessDurationDays: 90,
+        minimumProtocolReviewDays: 0
       }
     };
 
@@ -690,6 +704,21 @@
         operations.resolutionsRequireAgendaItem ? "resolutions linked to agenda" : "agenda link optional",
         operations.minimumMeetingNoticeHours === null ? "no minimum notice" : operations.minimumMeetingNoticeHours + "h minimum notice"
       ].join(" · ");
+      const research = {
+        communityReviewRequired: true,
+        benefitSharingRequired: true,
+        ethicsReferenceRequired: true,
+        maximumAccessDurationDays: 90,
+        minimumProtocolReviewDays: 0,
+        ...(configuration.research || {})
+      };
+      const researchText = [
+        "community review required",
+        research.benefitSharingRequired ? "benefit plan required" : "benefit plan optional",
+        research.ethicsReferenceRequired ? "ethics reference required when approval is reported" : "ethics reference optional",
+        research.maximumAccessDurationDays + " day maximum access",
+        research.minimumProtocolReviewDays + " day review period"
+      ].join(" · ");
       return '<dl class="policy-facts">' +
         '<div><dt>Membership</dt><dd>' + escapeHtml(membershipMode) + '</dd></div>' +
         '<div><dt>Eligible participation types</dt><dd>' + escapeHtml(types) + '</dd></div>' +
@@ -698,6 +727,7 @@
         '<div><dt>Decision methods</dt><dd>' + escapeHtml(decisions) + '</dd></div>' +
         '<div><dt>Appeals</dt><dd>' + escapeHtml(appeal) + '</dd></div>' +
         '<div><dt>Meeting operations</dt><dd>' + escapeHtml(operationsText) + '</dd></div>' +
+        '<div><dt>Research governance</dt><dd>' + escapeHtml(researchText) + '</dd></div>' +
         '</dl><p class="policy-eligibility">' + escapeHtml(configuration.membership.eligibilityStatement) + '</p>' +
         '<p class="field-hint">' + escapeHtml(configuration.decisionMaking.processDescription) + '</p>' +
         '<p class="policy-safeguard">Mandatory safeguards: conflict-of-interest declaration and independent review remain enabled.</p>';
@@ -762,7 +792,8 @@
     const initial = {
       ...defaultConfiguration,
       ...savedConfiguration,
-      operations: { ...defaultConfiguration.operations, ...(savedConfiguration.operations || {}) }
+      operations: { ...defaultConfiguration.operations, ...(savedConfiguration.operations || {}) },
+      research: { ...defaultConfiguration.research, ...(savedConfiguration.research || {}) }
     };
     const memberOptions = activeMemberships.map((membership, index) =>
       '<option value="' + escapeHtml(membership.communityKey) + '"' + (index === 0 ? " selected" : "") + '>' +
@@ -794,7 +825,12 @@
         '<div class="span-2"><label class="policy-check"><input type="checkbox" name="attendanceRecordRequired"' + (initial.operations.attendanceRecordRequired ? " checked" : "") + '> Require a finalised attendance register before completing a meeting</label></div>' +
         '<div class="span-2"><label class="policy-check"><input type="checkbox" name="resolutionsRequireAgendaItem"' + (initial.operations.resolutionsRequireAgendaItem ? " checked" : "") + '> Require each resolution to refer to a published agenda item</label></div>' +
         '<div><label for="policy-meeting-notice">Minimum meeting notice (hours)</label><input id="policy-meeting-notice" type="number" name="minimumMeetingNoticeHours" min="0" max="720" value="' + (initial.operations.minimumMeetingNoticeHours ?? "") + '" placeholder="24"></div>' +
-        '<div class="span-2"><div class="policy-safeguard"><strong>Mandatory safeguards</strong><p>Conflict-of-interest declarations and independent review remain required. These protections cannot be disabled in this prototype.</p></div></div>' +
+        '<div class="span-2"><h3>Research and data access governance</h3><p class="field-hint">These settings govern review periods, benefit-sharing plans, ethics-reference recording and the maximum life of a synthetic-demo access approval. Protocol-specific participant consent checks remain mandatory.</p></div>' +
+        '<div class="span-2"><div class="policy-safeguard"><strong>Community review is mandatory</strong><p>Research protocols are published for community feedback and require review by a different authorised reviewer who is also an active member of the community. This safeguard cannot be disabled.</p></div></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="benefitSharingRequired"' + (initial.research.benefitSharingRequired ? " checked" : "") + '> Require at least one community benefit-sharing commitment in each research protocol</label></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="ethicsReferenceRequired"' + (initial.research.ethicsReferenceRequired ? " checked" : "") + '> Require an external ethics decision reference when an applicant reports approval</label></div>' +
+        '<div><label for="policy-access-duration">Maximum access approval (days)</label><input id="policy-access-duration" type="number" name="maximumAccessDurationDays" min="1" max="365" value="' + initial.research.maximumAccessDurationDays + '" required></div>' +
+        '<div><label for="policy-protocol-review-days">Minimum protocol review period (days)</label><input id="policy-protocol-review-days" type="number" name="minimumProtocolReviewDays" min="0" max="90" value="' + initial.research.minimumProtocolReviewDays + '" required></div>' +
         '<div class="span-2"><label for="policy-rationale">Why is this policy being proposed or changed?</label><textarea id="policy-rationale" name="rationale" rows="3" minlength="30" maxlength="1200" required placeholder="Describe the community need and how the proposed rules were developed."></textarea></div>' +
         '<div class="span-2 form-footer"><p class="field-hint">Submitting creates a pending version. A different authorised reviewer must record the community adoption method and public summary before it becomes active.</p><button class="btn" type="submit">Submit policy proposal</button></div>' +
         '</form></section>'
@@ -1410,6 +1446,13 @@
         attendanceRecordRequired: true,
         resolutionsRequireAgendaItem: true,
         minimumMeetingNoticeHours: 24
+      },
+      research: {
+        communityReviewRequired: true,
+        benefitSharingRequired: true,
+        ethicsReferenceRequired: true,
+        maximumAccessDurationDays: 90,
+        minimumProtocolReviewDays: 0
       }
     };
   }
@@ -1419,7 +1462,8 @@
     const config = {
       ...defaults,
       ...(configuration || {}),
-      operations: { ...defaults.operations, ...((configuration && configuration.operations) || {}) }
+      operations: { ...defaults.operations, ...((configuration && configuration.operations) || {}) },
+      research: { ...defaults.research, ...((configuration && configuration.research) || {}) }
     };
     const setValue = (name, value) => {
       const field = form.elements.namedItem(name);
@@ -1453,6 +1497,10 @@
     setChecked("attendanceRecordRequired", config.operations.attendanceRecordRequired);
     setChecked("resolutionsRequireAgendaItem", config.operations.resolutionsRequireAgendaItem);
     setValue("minimumMeetingNoticeHours", config.operations.minimumMeetingNoticeHours);
+    setChecked("benefitSharingRequired", config.research.benefitSharingRequired);
+    setChecked("ethicsReferenceRequired", config.research.ethicsReferenceRequired);
+    setValue("maximumAccessDurationDays", config.research.maximumAccessDurationDays);
+    setValue("minimumProtocolReviewDays", config.research.minimumProtocolReviewDays);
   }
 
   function defaultOperationsCommunityKey() {
@@ -1913,6 +1961,13 @@
         attendanceRecordRequired: values.get("attendanceRecordRequired") === "on",
         resolutionsRequireAgendaItem: values.get("resolutionsRequireAgendaItem") === "on",
         minimumMeetingNoticeHours: readNumber("minimumMeetingNoticeHours")
+      },
+      research: {
+        communityReviewRequired: true,
+        benefitSharingRequired: values.get("benefitSharingRequired") === "on",
+        ethicsReferenceRequired: values.get("ethicsReferenceRequired") === "on",
+        maximumAccessDurationDays: readNumber("maximumAccessDurationDays"),
+        minimumProtocolReviewDays: readNumber("minimumProtocolReviewDays")
       }
     };
     const body = {
