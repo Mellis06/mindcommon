@@ -231,3 +231,59 @@
 .research-feedback-comment strong{font-size:10px;color:#455a70}
 .research-feedback-comment p{font-size:11px;line-height:1.55;color:#5e7184;margin:5px 0}
 .research-feedback-comment small{font-size:9px;color:#8a98a7}
+
+
+/* Keep each research category checkbox adjacent to its own descriptive label.
+   The generic form-grid input rule sets width:100%, so explicitly reset checkbox
+   sizing here to prevent the checkbox from pushing its text across the grid cell. */
+.research-category-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.research-category-grid .research-category-option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid #e1e9ef;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.research-category-grid .research-category-option:hover {
+  border-color: #8bcbb7;
+  background: #f5fbf8;
+}
+.research-category-grid .research-category-option input[type="checkbox"] {
+  display: inline-block;
+  width: 17px !important;
+  min-width: 17px;
+  max-width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  margin: 0;
+  padding: 0;
+  accent-color: #176d5b;
+  cursor: pointer;
+}
+.research-category-grid .research-category-option span {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: #40566b;
+  font-size: 11px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+@media(max-width: 600px) {
+  .research-category-grid {
+    grid-template-columns: 1fr;
+  }
+}
