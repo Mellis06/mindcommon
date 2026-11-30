@@ -40,3 +40,32 @@ Collect the minimum information needed for an agreed purpose. Establish retentio
 ## Incident accountability
 
 A future operating model should define incident reporting, response roles, notification decisions, support for affected people, evidence preservation, and post-incident community accountability.
+
+
+## Research governance and controlled data-use decisions (v0.9)
+
+A research proposal should identify the community sponsor, responsible lead, organisation, question, methodology, purpose, data categories, access mode, retention/deletion plan, security/minimisation plan, participant safeguards, and intended outputs. These details support deliberation; they do not themselves establish that a proposed use is ethical or lawful.
+
+### Non-disableable review requirements
+
+The v0.9 policy requires community review, external ethics evidence or an evidence-backed determination that ethics review is not required, a specific benefit-sharing plan, independent reviewers, and individual consent before any future real-data use. The software does not allow a community policy to turn these safeguards off.
+
+### External ethics evidence
+
+The application records the name of the ethics body, an evidence reference and a determination summary. A reviewer records what an external body has determined; a reviewer must not represent their own judgement as ethics approval. The reference is not a verification of the underlying letter or decision.
+
+### Data-use conditions
+
+The prototype conditions require synthetic-only scope, purpose limitation, no re-identification, no redistribution, incident reporting, and usage/benefit reporting. Applicant acknowledgement and independent countersignature are governance records, not legally valid electronic signatures or substitutes for a negotiated agreement.
+
+### Grants and expiry
+
+A grant records the approved purpose, permitted synthetic metadata categories, access mode, policy version, grantee, approval date and expiry. The grantee must submit periodic usage reports. An incident report or departure from the community suspends an active grant; expiry and revocation close the grant. There is no underlying data-release mechanism in v0.9.
+
+### Individual consent and future real data
+
+No community approval, research grant, ethics reference, or prototype agreement authorises real participant data use. A future real-data system would need purpose-specific participant information and consent where applicable, legal basis and controller/processor roles, ethics review, data protection impact assessment where required, safeguarding, security controls, community agreement and a separate release-enforcement mechanism. Consent withdrawal must be checked at each future processing operation and applied to future use as required.
+
+### Benefit-sharing and accountability
+
+Benefit plans require a community benefit summary, returned outputs, capacity-building approach, community oversight and at least one deliverable with a beneficiary and due date. Activated commitments can be tracked as planned, in progress, completed or blocked. Reports should communicate outcomes in accessible formats and avoid exposing participant-level information.
