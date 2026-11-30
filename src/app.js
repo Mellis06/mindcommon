@@ -69,6 +69,14 @@
       .map(part => part.charAt(0).toUpperCase()).join("");
   }
 
+  function toDateTimeLocal(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 16);
+  }
+
   async function api(path, options) {
     const config = options || {};
     const headers = Object.assign({ Accept: "application/json" }, config.headers || {});
