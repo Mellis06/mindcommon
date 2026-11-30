@@ -191,7 +191,7 @@ function publicGrant(grant, proposal, viewer, reportsDue) {
   };
 }
 
-async function expireOverdueGrants(communityKey) {
+async function expireOverdueGrants(communityKey, triggeredBy) {
   const filter = {
     status: { $in: ["active", "suspended"] },
     expiresAt: { $lte: new Date() }
@@ -210,7 +210,7 @@ async function expireOverdueGrants(communityKey) {
       { $set: { status: "expired" } }
     );
     await recordAudit({
-      actorId: grant.granteeUserId,
+      actorId: triggeredBy || grant.granteeUserId,
       subjectId: grant.granteeUserId,
       action: "research.grant_expired",
       resourceType: "research_access_grant",
@@ -702,7 +702,7 @@ router.post("/proposals/:id/withdraw", async (req, res, next) => {
 
 router.get("/grants", async (req, res, next) => {
   try {
-    await expireOverdueGrants();
+    await expireOverdueGrants(null, req.user._id);
     const keys = await accessibleCommunityKeys(req.user);
     const filter = req.user.role === "admin"
       ? {}
@@ -766,7 +766,7 @@ router.post("/grants/:id/revoke", validateBody(grantStatusChangeSchema), async (
 
     await ResearchProposal.findOneAndUpdate(
       { _id: grant.proposalId, status: { $in: ["active", "suspended"] } },
-      { $set: { status: owner ? "withdrawn" : "suspended" } }
+      { $set: { status: owner ? "withdrawn" : "revoked" } }
     );
     await recordAudit({
       actorId: req.user._id,
@@ -950,6 +950,9 @@ router.post("/usage-reports/:id/review", requireRole("reviewer", "admin"), valid
     if (!validId(req.params.id)) return res.status(400).json({ error: "INVALID_ID", message: "The report ID is invalid." });
     const report = await ResearchUsageReport.findById(req.params.id);
     if (!report) return res.status(404).json({ error: "REPORT_NOT_FOUND", message: "Usage report not found." });
+    if (!(await activeMembership(req.user._id, report.communityKey))) {
+      return res.status(403).json({ error: "COMMUNITY_REVIEW_MEMBERSHIP_REQUIRED", message: "Usage report review requires active community membership." });
+    }
     if (report.submittedBy.toString() === req.user._id.toString()) {
       return res.status(403).json({ error: "SELF_REVIEW_BLOCKED", message: "The researcher who submitted a report cannot review it." });
     }
@@ -1063,7 +1066,7 @@ router.get("/report/:communityKey", async (req, res, next) => {
     if (!(await canViewCommunity(req.user, communityKey))) {
       return res.status(403).json({ error: "COMMUNITY_ACCESS_REQUIRED", message: "Active membership is required to view this community research report." });
     }
-    await expireOverdueGrants(communityKey);
+    await expireOverdueGrants(communityKey, req.user._id);
 
     const [proposals, grants, reports, commitments] = await Promise.all([
       ResearchProposal.find({ communityKey }).select("status purpose").lean(),
