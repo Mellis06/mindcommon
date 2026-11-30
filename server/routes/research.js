@@ -179,8 +179,9 @@ function publicGrant(grant, proposal, viewer, reportsDue) {
     startsAt: grant.startsAt,
     expiresAt: grant.expiresAt,
     status: grant.status,
-    suspensionReason: grant.suspensionReason || "",
-    revocationReason: grant.revocationReason || "",
+    ...(isModerator(viewer) || ownerId === viewer._id.toString()
+      ? { suspensionReason: grant.suspensionReason || "", revocationReason: grant.revocationReason || "" }
+      : {}),
     nextReportDueAt: grant.nextReportDueAt,
     lastReportAt: grant.lastReportAt || null,
     reportOverdue: Boolean(reportsDue),
