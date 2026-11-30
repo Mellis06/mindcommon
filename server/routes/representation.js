@@ -20,7 +20,6 @@ const {
   appealSchema,
   appealReviewSchema
 } = require("../validation/schemas");
-const { recordAudit } = require("../services/audit");
 const { recordGovernanceDecision } = require("../services/governanceDecisions");
 const {
   getActiveCommunityConfiguration,
