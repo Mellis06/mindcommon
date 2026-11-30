@@ -69,3 +69,6 @@ Applicant-reported ethics positions and references are not independently verifie
 ### Retention, withdrawal and outputs
 
 The protocol records an intended retention period, and access authorisations cannot exceed the protocol or community-policy maximum. The prototype does not automatically delete an external dataset, derived dataset, or previously exported result. Before a real-data pilot, a controller-led retention schedule, withdrawal propagation plan, output review process and incident response procedure must be agreed and tested.
+
+
+The protocol applicant is not counted as a participant in the same protocol. Current consent eligibility is limited to other active community members; leaving the community removes that account from later eligibility counts. This is a prototype governance check and does not establish participant identity or verify that consent was freely given.
