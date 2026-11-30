@@ -750,7 +750,12 @@
     const existingForSelected = selectedMembership
       ? state.communityPolicies.find(policy => policy.communityKey === selectedMembership.communityKey)
       : null;
-    const initial = existingForSelected?.activeConfiguration || defaultConfiguration;
+    const savedConfiguration = existingForSelected?.activeConfiguration || {};
+    const initial = {
+      ...defaultConfiguration,
+      ...savedConfiguration,
+      operations: { ...defaultConfiguration.operations, ...(savedConfiguration.operations || {}) }
+    };
     const memberOptions = activeMemberships.map((membership, index) =>
       '<option value="' + escapeHtml(membership.communityKey) + '"' + (index === 0 ? " selected" : "") + '>' +
       escapeHtml(membership.communityName) + '</option>'
