@@ -447,7 +447,7 @@
       const nomination = membership.status === "active" && membership.isMine
         ? nominationByMembership.get(membership.id)
         : null;
-      const nominationForm = membership.status === "active" && (!nomination || ["not-appointed", "withdrawn"].includes(nomination.status))
+      const nominationForm = membership.status === "active" && (!nomination || ["not-appointed", "withdrawn", "resigned", "term-ended"].includes(nomination.status))
         ? '<form class="nomination-form" data-nomination-membership="' + escapeHtml(membership.id) + '">' +
           '<strong>Self-nominate for a representative role</strong>' +
           '<label>Role title</label><input name="roleTitle" minlength="3" maxlength="120" required placeholder="e.g. Community data representative">' +
@@ -470,7 +470,7 @@
         ? '<form class="conflict-declaration-form" data-conflict-nomination="' + escapeHtml(nomination.id) + '">' +
           '<strong>Conflict-of-interest declaration</strong><p class="field-hint">Declare whether you have any interest that could affect, or appear to affect, this proposed mandate. Do not disclose unrelated private information.</p>' +
           '<label><input type="checkbox" name="hasConflict" value="yes"> I have a potential conflict to declare</label>' +
-          '<div class="conflict-detail-fields">' +
+          '<div class="conflict-detail-fields" hidden>' +
           '<label>Type of potential conflict</label><select name="category"><option value="">Choose a category</option><option value="financial">Financial</option><option value="professional">Professional</option><option value="organisational">Organisational</option><option value="personal-relationship">Personal relationship</option><option value="other">Other</option></select>' +
           '<label>Describe the relevant interest</label><textarea name="description" rows="2" maxlength="1000" placeholder="Explain only the interest relevant to this mandate."></textarea>' +
           '<label>Proposed management approach</label><textarea name="mitigationPlan" rows="2" maxlength="800" placeholder="Explain how the interest could be managed."></textarea></div>' +
@@ -500,6 +500,7 @@
           '<label>Representative decision</label><select name="status"><option value="appointed">Record appointment</option><option value="not-appointed">Do not appoint</option></select>' +
           '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record the reviewer rationale."></textarea>' +
           '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write the reason for the public decision register."></textarea>' +
+          '<div class="term-date-fields"><div><label>Term start (optional)</label><input type="date" name="termStart"></div><div><label>Term end (optional)</label><input type="date" name="termEnd"></div></div>' +
           '<button class="btn" type="submit">Record representative decision</button></form>'
         : "";
 
