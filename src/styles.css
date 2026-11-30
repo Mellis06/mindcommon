@@ -176,3 +176,53 @@
   .operations-community-filter{align-items:stretch}
   .operations-community-filter select{width:100%;min-width:0}
 }
+
+
+/* MINDCOMMON v0.9 — research and data-use governance */
+.research-community-filter{display:flex;align-items:end;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #e2eaf0;border-radius:10px;padding:14px 16px;margin:14px 0 18px}
+.research-community-filter label{display:block;font-size:11px;font-weight:750;color:#40546a;margin-bottom:6px}
+.research-community-filter select{min-width:230px;border:1px solid #dce5eb;border-radius:8px;padding:10px 12px;background:#fff;color:#1d3045}
+.research-protocol-card,.research-access-card{background:#fff;border:1px solid #e1e9ef;border-radius:12px;padding:18px 20px;margin:0 0 13px}
+.research-protocol-card h3,.research-access-card h3{font-size:15px;margin:6px 0;color:#192d42}
+.research-protocol-card .record-head,.research-access-card .record-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.research-protocol-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:#f7fafb;border:1px solid #e8eef2;border-radius:9px;padding:13px;margin:14px 0}
+.research-protocol-details>div{display:grid;gap:4px}
+.research-protocol-details strong{font-size:10px;color:#8190a0;text-transform:uppercase;letter-spacing:.5px}
+.research-protocol-details span{font-size:11px;color:#43576b;line-height:1.5}
+.research-details{border:1px solid #e7edf1;border-radius:8px;padding:11px 13px;margin:12px 0;background:#fbfcfd}
+.research-details summary{cursor:pointer;font-size:11px;font-weight:750;color:#40566b}
+.research-details h4{font-size:11px;color:#40566b;margin:13px 0 4px}
+.research-details p{font-size:11px;line-height:1.65;color:#637589;white-space:pre-wrap}
+.research-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:1px solid #e6edf2;background:#f8fafb;border-radius:8px;padding:12px}
+.research-category-grid .policy-check{display:flex;align-items:flex-start;gap:8px;line-height:1.45}
+.research-inline-form,.research-review-form{display:grid;gap:8px;background:#f8fafb;border:1px solid #e5edf2;border-radius:9px;padding:14px;margin:13px 0}
+.research-inline-form>strong,.research-review-form>strong{font-size:12px;color:#243c52}
+.research-inline-form label,.research-review-form label{font-size:11px;font-weight:750;color:#4a5d71}
+.research-inline-form input,.research-inline-form select,.research-inline-form textarea,.research-review-form input,.research-review-form select,.research-review-form textarea{width:100%;border:1px solid #dce5eb;border-radius:8px;padding:9px 11px;background:#fff;color:#1d3045;font:inherit;font-size:12px;line-height:1.5}
+.research-inline-form textarea,.research-review-form textarea{resize:vertical}
+.research-feedback-summary{border-top:1px solid #e9eef2;margin-top:13px;padding-top:12px}
+.research-feedback-summary>strong{font-size:11px;color:#3c5268}
+.research-feedback-summary>p{font-size:11px;line-height:1.55;color:#65788b;margin:7px 0}
+.research-consent-panel{border-left:3px solid #63bda3;background:#f1f8f5;border-radius:0 9px 9px 0;padding:13px 14px;margin:13px 0}
+.research-consent-panel .research-category-grid{background:#fff}
+.research-benefits{border-top:1px solid #e9eef2;margin-top:14px;padding-top:13px}
+.research-benefits>strong{font-size:11px;color:#40566b}
+.research-benefit{border:1px solid #e6edf2;border-radius:9px;padding:12px;margin:9px 0;background:#fff}
+.research-benefit .record-head{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.research-benefit strong{font-size:11px;color:#263c51}
+.research-benefit small{display:block;font-size:10px;color:#8391a0;margin-top:4px}
+.research-benefit>p{font-size:11px;line-height:1.6;color:#617488}
+.research-report{background:#fff;border:1px solid #e1e9ef;border-radius:12px;padding:18px 20px;margin:18px 0}
+.research-report-grid{margin:12px 0 15px}
+.research-report-benefits,.research-report-operations{border-top:1px solid #e9eef2;padding:12px 0}
+.research-report-benefits strong,.research-report-operations strong{font-size:11px;color:#40566b}
+.research-report-benefits p,.research-report-operations p{font-size:11px;line-height:1.7;color:#637589;margin:6px 0}
+.research-review-form{background:#fff9ee;border-color:#f0dfb7}
+.research-protocol-card .field-hint,.research-access-card .field-hint{font-size:10px;line-height:1.55}
+@media(max-width:760px){
+  .research-protocol-card,.research-access-card,.research-report{padding:14px}
+  .research-protocol-details{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .research-category-grid{grid-template-columns:1fr}
+  .research-community-filter{align-items:stretch}
+  .research-community-filter select{width:100%;min-width:0}
+}
