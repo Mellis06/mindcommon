@@ -1424,6 +1424,26 @@
     }
   }
 
+  async function rejectCommunityPolicy(form) {
+    const values = new FormData(form);
+    const body = {
+      decisionMethod: values.get("decisionMethod"),
+      note: values.get("note"),
+      publicSummary: values.get("publicSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/community-policies/" + encodeURIComponent(form.dataset.policyReject) + "/reject", { method: "POST", body });
+      await refreshRepresentation("Policy proposal rejected. The current active version remains unchanged.");
+      state.view = "policies";
+      render();
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
   async function cancelCommunityPolicy(id) {
     if (!window.confirm("Withdraw this pending community policy proposal? The active policy version will remain unchanged.")) return;
     try {
@@ -1637,6 +1657,7 @@
     else if (form.id === "request-form") await submitRequest(form);
     else if (form.id === "community-policy-form") await submitCommunityPolicy(form);
     else if (form.matches("[data-policy-activate]")) await activateCommunityPolicy(form);
+    else if (form.matches("[data-policy-reject]")) await rejectCommunityPolicy(form);
     else if (form.id === "membership-form") await submitMembership(form);
     else if (form.matches("[data-membership-review]")) await reviewMembership(form);
     else if (form.matches("[data-nomination-membership]")) await submitNomination(form);
