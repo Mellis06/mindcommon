@@ -218,7 +218,7 @@ router.get("/nominations", async (req, res, next) => {
       const memberships = await CommunityMembership.find({ userId: req.user._id, status: "active" }).select("communityKey").lean();
       const keys = memberships.map((item) => item.communityKey);
       filter = keys.length
-        ? { $or: [{ userId: req.user._id }, { communityKey: { $in: keys }, status: "appointed" }] }
+        ? { $or: [{ userId: req.user._id }, { communityKey: { $in: keys }, status: { $in: ["submitted", "appointed"] } }] }
         : { userId: req.user._id };
     }
 
