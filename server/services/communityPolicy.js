@@ -5,11 +5,38 @@ async function getCommunityPolicy(communityKey) {
   return CommunityGovernancePolicy.findOne({ communityKey: String(communityKey).trim().toLocaleLowerCase() }).lean();
 }
 
-async function getActiveCommunityConfiguration(communityKey) {
+async function getConfigurationForVersion(communityKey, version) {
   const policy = await getCommunityPolicy(communityKey);
-  return policy && policy.activeVersion > 0 && policy.activeConfiguration
-    ? policy.activeConfiguration
-    : null;
+  if (!policy) return null;
+  const selectedVersion = Number.isInteger(version) ? version : policy.activeVersion;
+  if (selectedVersion === 0) return null;
+  if (policy.activeVersion === selectedVersion && policy.activeConfiguration) {
+    return policy.activeConfiguration;
+  }
+  const historical = (policy.history || []).find((entry) => entry.version === selectedVersion);
+  return historical ? historical.configuration : null;
+}
+
+async function getActiveCommunityConfiguration(communityKey) {
+  return getConfigurationForVersion(communityKey);
+}
+
+function defaultOperationsSettings() {
+  return {
+    agendaRequired: true,
+    minutesRequired: true,
+    attendanceRecordRequired: true,
+    resolutionsRequireAgendaItem: true,
+    minimumMeetingNoticeHours: 24
+  };
+}
+
+async function getOperationsSettings(communityKey, version) {
+  const configuration = await getConfigurationForVersion(communityKey, version);
+  return {
+    ...(defaultOperationsSettings()),
+    ...((configuration && configuration.operations) || {})
+  };
 }
 
 async function getAppealSettings(communityKey) {
@@ -54,7 +81,10 @@ function validateDecisionMethod(configuration, method) {
 
 module.exports = {
   getCommunityPolicy,
+  getConfigurationForVersion,
   getActiveCommunityConfiguration,
+  getOperationsSettings,
+  defaultOperationsSettings,
   getAppealSettings,
   termDurationInMonths,
   validateDecisionMethod
