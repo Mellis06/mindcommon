@@ -670,18 +670,21 @@
       const pending = policy.pendingProposal;
       let pendingPanel = "";
       if (pending) {
-        const decisionMethodChoices = (pending.configuration?.decisionMaking?.allowedMethods || ["other"])
+        const activationMethodChoices = (pending.configuration?.decisionMaking?.allowedMethods || ["other"])
+          .map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(decisionOptions.find(item => item[0] === method)?.[1] || method) + '</option>').join("");
+        const rejectionMethodChoices = (policy.activeConfiguration?.decisionMaking?.allowedMethods ||
+          pending.configuration?.decisionMaking?.allowedMethods || ["other"])
           .map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(decisionOptions.find(item => item[0] === method)?.[1] || method) + '</option>').join("");
         const adoptionPanel = moderator && !pending.proposedByMe
           ? '<form class="policy-activation-form" data-policy-activate="' + escapeHtml(policy.id) + '" data-proposal-id="' + escapeHtml(pending.id) + '">' +
             '<strong>Independent policy adoption review</strong>' +
             '<label>How was this policy adopted by the community?</label><select name="adoptionMethod" required><option value="community-deliberation">Community deliberation</option><option value="consensus">Consensus</option><option value="election">Election</option><option value="appointment">Appointment</option><option value="other">Other</option></select>' +
-            '<label>Decision method used</label><select name="decisionMethod" required>' + decisionMethodChoices + '</select>' +
+            '<label>Decision method used</label><select name="decisionMethod" required>' + activationMethodChoices + '</select>' +
             '<label>Public adoption summary</label><textarea name="adoptionSummary" rows="3" minlength="30" maxlength="800" required placeholder="Explain how the community considered and adopted this policy. Do not include private information."></textarea>' +
             '<button class="btn" type="submit">Activate policy version ' + (policy.activeVersion + 1) + '</button></form>' +
             '<form class="policy-rejection-form" data-policy-reject="' + escapeHtml(policy.id) + '">' +
             '<strong>Do not adopt this proposal</strong>' +
-            '<label>Decision method</label><select name="decisionMethod" required>' + decisionMethodChoices + '</select>' +
+            '<label>Decision method</label><select name="decisionMethod" required>' + rejectionMethodChoices + '</select>' +
             '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="800" required placeholder="Record the reviewer rationale."></textarea>' +
             '<label>Public rejection summary</label><textarea name="publicSummary" rows="2" minlength="30" maxlength="800" required placeholder="Explain why the proposal was not adopted."></textarea>' +
             '<button class="btn danger" type="submit">Reject policy proposal</button></form>'
@@ -774,7 +777,8 @@
       return '<article class="decision-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(decision.reference) +
         ' · ' + escapeHtml(decision.communityName) + '</span><h3>' + escapeHtml(decision.title) + '</h3><small>' +
         escapeHtml(formatDate(decision.decidedAt)) + ' · Recorded by ' + escapeHtml(decision.decidingRole || "moderator") +
-        (decision.decisionMethod ? ' · Method: ' + escapeHtml(decision.decisionMethod) : '') + '</small></div>' + statusPill(decision.outcome) + '</div><p class="record-description">' +
+        (decision.decisionMethod ? ' · Method: ' + escapeHtml(decision.decisionMethod) : '') +
+        (Number(decision.policyVersion || 0) > 0 ? ' · Policy v' + Number(decision.policyVersion) : ' · Prototype defaults') + '</small></div>' + statusPill(decision.outcome) + '</div><p class="record-description">' +
         escapeHtml(decision.publicSummary) + '</p>' +
         (decision.appealDeadline ? '<p class="field-hint">Appeal deadline: ' + escapeHtml(formatDate(decision.appealDeadline)) + '</p>' : '') +
         (decision.canAppeal ? '<p class="field-hint">You are recorded as the affected party for this decision.</p>' : '') +
