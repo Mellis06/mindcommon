@@ -435,7 +435,7 @@
       const review = membership.reviewNote
         ? '<p class="record-note">' + escapeHtml(membership.reviewNote) + '</p>'
         : "";
-      const actions = moderator && membership.status === "pending"
+      const actions = state.user.role === "admin" && membership.status === "pending"
         ? '<form class="record-review-form" data-membership-review="' + escapeHtml(membership.id) + '">' +
           '<label>Decision</label><select name="status"><option value="active">Approve membership</option><option value="rejected">Reject membership</option></select>' +
           '<label>Internal review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record the internal review rationale."></textarea>' +
@@ -1095,6 +1095,21 @@
     showAuth();
     flash("You have been signed out.");
   }
+
+
+  document.addEventListener("change", event => {
+    const toggle = event.target.closest('input[name="hasConflict"]');
+    if (!toggle) return;
+    const form = toggle.closest(".conflict-declaration-form");
+    if (!form) return;
+    const fields = $(".conflict-detail-fields", form);
+    if (fields) fields.hidden = !toggle.checked;
+    if (fields) {
+      $("select, textarea", fields).forEach(field => {
+        field.required = toggle.checked && field.name !== "category" ? true : toggle.checked;
+      });
+    }
+  });
 
   document.addEventListener("click", async event => {
     const modeButton = event.target.closest("[data-auth-mode]");
