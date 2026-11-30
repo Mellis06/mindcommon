@@ -30,6 +30,7 @@
     conflictDeclarations: [],
     governanceDecisions: [],
     governanceAppeals: [],
+    communityPolicies: [],
     adminUsers: [],
     adminPagination: { page: 1, pages: 1, total: 0, limit: 25 },
     adminSearch: "",
@@ -175,7 +176,8 @@
       api("/representation/nominations"),
       api("/representation/conflicts"),
       api("/representation/decisions"),
-      api("/representation/appeals")
+      api("/representation/appeals"),
+      api("/community-policies")
     ]);
     state.consents = Array.isArray(results[0] && results[0].records) ? results[0].records : [];
     state.requests = Array.isArray(results[1] && results[1].requests) ? results[1].requests : [];
@@ -186,6 +188,7 @@
     state.conflictDeclarations = Array.isArray(results[6] && results[6].disclosures) ? results[6].disclosures : [];
     state.governanceDecisions = Array.isArray(results[7] && results[7].decisions) ? results[7].decisions : [];
     state.governanceAppeals = Array.isArray(results[8] && results[8].appeals) ? results[8].appeals : [];
+    state.communityPolicies = Array.isArray(results[9] && results[9].policies) ? results[9].policies : [];
   }
 
   function statusPill(status) {
@@ -647,6 +650,7 @@
     audit: { title: "Audit trail", render: viewAudit },
     community: { title: "Community governance", render: viewCommunity },
     representation: { title: "Community representation", render: viewRepresentation },
+    policies: { title: "Governance policies", render: viewPolicies },
     decisions: { title: "Decision register & appeals", render: viewDecisions },
     users: { title: "User management", render: viewUsers },
     "change-password": { title: "Change password", render: viewChangePassword }
