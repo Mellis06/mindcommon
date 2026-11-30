@@ -355,3 +355,72 @@ Rejected and withdrawn proposals are preserved in proposal history. They do not 
 Each formal governance decision records the policy version in effect. Policy changes apply to future actions and do not silently rewrite past decisions. When no policy has been activated, the v0.6 prototype defaults remain in effect.
 
 The eligibility statement and described decision process are community-published text. They are not automated verification of identity, membership eligibility, consensus, election results, or authority. Conflict-of-interest declaration and independent review remain required and cannot be disabled by policy configuration.
+
+
+## Governance operations API (v0.8)
+
+All operations endpoints require an authenticated account and a completed required password change.
+
+### Meeting proposals and schedules
+
+- \`GET /api/operations/meetings\` — members see meetings in their active communities. Reviewers/admins can see all meetings or filter with \`?communityKey=<key>\`.
+- \`POST /api/operations/meetings\` — active member proposes a meeting; reviewer/admin may create it as scheduled directly.
+- Body: \`{ communityName, title, purpose, startsAt, endsAt, format, venueDetails, agendaItems }\`.
+- \`startsAt\` and \`endsAt\` are ISO date-time strings with an explicit timezone offset. Formats: \`in-person | online | hybrid\`.
+- Agenda items use \`{ title, description }\`. Each agenda title must be 5–140 characters.
+- Members' submissions start as \`proposed\`; reviewer/admin submissions are scheduled after policy checks.
+- \`POST /api/operations/meetings/:id/schedule\` — reviewer/admin only; body \`{ startsAt, endsAt, format, venueDetails, agendaItems? }\`. Enforces future start time, policy notice period, and agenda rules.
+- \`POST /api/operations/meetings/:id/cancel\` — proposer or reviewer/admin; body \`{ note }\`. Completed/cancelled meetings cannot be cancelled again.
+
+### Attendance
+
+- \`GET /api/operations/meetings/:id/attendance\` — reviewer/admin sees the roster; a member sees only their own attendance row and aggregate counts.
+- \`POST /api/operations/meetings/:id/attendance\` — reviewer/admin only; body \`{ records: [{ userId, status }] }\`.
+- Attendance statuses: \`present | apology | absent | observer\`.
+- The submission must include every currently active community member exactly once. A successful save finalises the attendance register. Updating the attendance register again records a new change and refreshes the finalisation timestamp.
+
+### Minutes and completion
+
+- \`POST /api/operations/meetings/:id/minutes\` — reviewer/admin only; body \`{ minutesSummary }\`.
+- The meeting becomes \`completed\`. The active policy version recorded with that meeting determines whether a substantive minutes summary and a finalised attendance register are required.
+- Minutes are public to active community members. Do not include personal, identifiable health, or confidential case details.
+
+### Resolutions
+
+- \`GET /api/operations/resolutions[?communityKey=<key>]\` — active members see their community's public resolutions; reviewers/admins can view all or filter.
+- \`POST /api/operations/meetings/:id/resolutions\` — reviewer/admin only and only after the meeting is completed.
+- Body: \`{ agendaItemTitle, title, publicSummary, decisionMethod, outcome }\`.
+- Outcomes: \`adopted | deferred | not-adopted | referred\`.
+- Decision methods and agenda-link requirements are checked against the policy version attached to the meeting, not a later version.
+
+### Active member directory and action register
+
+- \`GET /api/operations/members?communityKey=<key>\` — returns active community account IDs, names, and participation types to active members of that community and authorised moderators. Email addresses are not returned.
+- \`GET /api/operations/actions[?communityKey=<key>]\` — returns public action records and progress summaries.
+- \`POST /api/operations/resolutions/:id/actions\` — reviewer/admin only; body \`{ ownerUserId, title, description, dueAt }\`. The assigned owner must have active membership in the resolution's community.
+- \`POST /api/operations/actions/:id/update\` — assigned owner or reviewer/admin; body \`{ status, note }\`.
+- Action statuses: \`open | in-progress | blocked | completed | cancelled\`. Only a reviewer/admin can cancel an action. Owners cannot reopen a completed/cancelled action; an authorised moderator may change its status with a recorded note.
+
+### Operations and policy compliance report
+
+- \`GET /api/operations/reports/:communityKey\` — active member or reviewer/admin.
+- Returns aggregate meeting, resolution and action counts, the active policy version, and findings for missing required records, meeting notice, decision-method/agenda mismatches, inactive action owners, and overdue actions.
+- The report examines up to 200 meetings, 300 resolutions, and 500 actions per community request. Findings are operational checks, not a legal or ethics compliance certification.
+
+## v0.8 policy configuration
+
+The community policy configuration adds an \`operations\` object:
+
+\`\`\`json
+{
+  "operations": {
+    "agendaRequired": true,
+    "minutesRequired": true,
+    "attendanceRecordRequired": true,
+    "resolutionsRequireAgendaItem": true,
+    "minimumMeetingNoticeHours": 24
+  }
+}
+\`\`\`
+
+The minimum notice may be set from 0 to 720 hours or to \`null\` for no fixed minimum. Older v0.7 policy versions receive v0.8 operational defaults where these fields are absent. Governance meetings record a policy version, and resolutions use that meeting's policy version for decision-method and agenda-link checks.
