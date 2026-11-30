@@ -16,6 +16,7 @@ const governanceDecisionSchema = new mongoose.Schema({
   publicSummary: { type: String, required: true, trim: true, minlength: 20, maxlength: 1000 },
   outcome: { type: String, required: true, trim: true, maxlength: 80 },
   decisionMethod: { type: String, enum: ["deliberation", "consensus", "election", "appointment", "other"] },
+  policyVersion: { type: Number, min: 0, default: 0, required: true },
   // Internal relationship only. This field is never returned by the public decision-register endpoint.
   affectedUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", index: true },
   decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
