@@ -38,6 +38,12 @@
     operationsMembers: [],
     operationsAttendance: {},
     operationsReport: null,
+    researchProposals: [],
+    researchGrants: [],
+    researchUsageReports: [],
+    researchBenefitCommitments: [],
+    researchCommunityKey: "",
+    researchReport: null,
     adminUsers: [],
     adminPagination: { page: 1, pages: 1, total: 0, limit: 25 },
     adminSearch: "",
@@ -195,7 +201,11 @@
       api("/community-policies"),
       api("/operations/meetings"),
       api("/operations/resolutions"),
-      api("/operations/actions")
+      api("/operations/actions"),
+      api("/research/proposals"),
+      api("/research/grants"),
+      api("/research/usage-reports"),
+      api("/research/benefit-commitments")
     ]);
     state.consents = Array.isArray(results[0] && results[0].records) ? results[0].records : [];
     state.requests = Array.isArray(results[1] && results[1].requests) ? results[1].requests : [];
@@ -210,10 +220,25 @@
     state.operationsMeetings = Array.isArray(results[10] && results[10].meetings) ? results[10].meetings : [];
     state.operationsResolutions = Array.isArray(results[11] && results[11].resolutions) ? results[11].resolutions : [];
     state.operationsActions = Array.isArray(results[12] && results[12].actions) ? results[12].actions : [];
+    state.researchProposals = Array.isArray(results[13] && results[13].proposals) ? results[13].proposals : [];
+    state.researchGrants = Array.isArray(results[14] && results[14].grants) ? results[14].grants : [];
+    state.researchUsageReports = Array.isArray(results[15] && results[15].reports) ? results[15].reports : [];
+    state.researchBenefitCommitments = Array.isArray(results[16] && results[16].commitments) ? results[16].commitments : [];
   }
 
   function statusPill(status) {
-    const styles = { granted: "approved", active: "approved", appointed: "approved", cleared: "approved", "mitigation-agreed": "approved", upheld: "approved", withdrawn: "revoked", resigned: "revoked", "term-ended": "revoked", left: "revoked", rejected: "revoked", "not-appointed": "revoked", dismissed: "revoked", "recusal-required": "revoked", pending: "pending", submitted: "pending", open: "pending", closed: "revoked", varied: "pending", "under-review": "pending" };
+    const styles = {
+      granted: "approved", active: "approved", appointed: "approved", cleared: "approved",
+      "mitigation-agreed": "approved", upheld: "approved", "community-approved": "approved",
+      "ethics-cleared": "approved", "access-approved": "approved", accepted: "approved",
+      completed: "approved", "evidence-confirmed": "approved", "not-required-confirmed": "approved",
+      withdrawn: "revoked", resigned: "revoked", "term-ended": "revoked", left: "revoked",
+      rejected: "revoked", "not-appointed": "revoked", dismissed: "revoked", "recusal-required": "revoked",
+      revoked: "revoked", expired: "revoked", blocked: "revoked", pending: "pending",
+      submitted: "pending", open: "pending", closed: "revoked", varied: "pending",
+      "under-review": "pending", "follow-up-required": "pending", suspended: "pending",
+      "in-progress": "pending", "community-review": "pending", "ethics-review": "pending"
+    };
     return '<span class="pill ' + (styles[status] || "") + '">' + escapeHtml(status) + '</span>';
   }
 
@@ -690,6 +715,14 @@
         operations.resolutionsRequireAgendaItem ? "resolutions linked to agenda" : "agenda link optional",
         operations.minimumMeetingNoticeHours === null ? "no minimum notice" : operations.minimumMeetingNoticeHours + "h minimum notice"
       ].join(" · ");
+      const researchSettings = {
+        maximumGrantDays: 90,
+        usageReportIntervalDays: 30,
+        ...(configuration.research || {})
+      };
+      const researchText = "Independent community and ethics review · Benefit plan required · Synthetic-only scope · " +
+        researchSettings.maximumGrantDays + " day maximum grant · Usage report every " +
+        researchSettings.usageReportIntervalDays + " days";
       return '<dl class="policy-facts">' +
         '<div><dt>Membership</dt><dd>' + escapeHtml(membershipMode) + '</dd></div>' +
         '<div><dt>Eligible participation types</dt><dd>' + escapeHtml(types) + '</dd></div>' +
@@ -698,6 +731,7 @@
         '<div><dt>Decision methods</dt><dd>' + escapeHtml(decisions) + '</dd></div>' +
         '<div><dt>Appeals</dt><dd>' + escapeHtml(appeal) + '</dd></div>' +
         '<div><dt>Meeting operations</dt><dd>' + escapeHtml(operationsText) + '</dd></div>' +
+        '<div><dt>Research and data access</dt><dd>' + escapeHtml(researchText) + '</dd></div>' +
         '</dl><p class="policy-eligibility">' + escapeHtml(configuration.membership.eligibilityStatement) + '</p>' +
         '<p class="field-hint">' + escapeHtml(configuration.decisionMaking.processDescription) + '</p>' +
         '<p class="policy-safeguard">Mandatory safeguards: conflict-of-interest declaration and independent review remain enabled.</p>';
@@ -794,7 +828,10 @@
         '<div class="span-2"><label class="policy-check"><input type="checkbox" name="attendanceRecordRequired"' + (initial.operations.attendanceRecordRequired ? " checked" : "") + '> Require a finalised attendance register before completing a meeting</label></div>' +
         '<div class="span-2"><label class="policy-check"><input type="checkbox" name="resolutionsRequireAgendaItem"' + (initial.operations.resolutionsRequireAgendaItem ? " checked" : "") + '> Require each resolution to refer to a published agenda item</label></div>' +
         '<div><label for="policy-meeting-notice">Minimum meeting notice (hours)</label><input id="policy-meeting-notice" type="number" name="minimumMeetingNoticeHours" min="0" max="720" value="' + (initial.operations.minimumMeetingNoticeHours ?? "") + '" placeholder="24"></div>' +
-        '<div class="span-2"><div class="policy-safeguard"><strong>Mandatory safeguards</strong><p>Conflict-of-interest declarations and independent review remain required. These protections cannot be disabled in this prototype.</p></div></div>' +
+        '<div class="span-2"><h3>Research and data access rules</h3><p class="field-hint">These limits apply to governance approvals for the synthetic demonstration environment only.</p></div>' +
+        '<div><label for="policy-max-grant-days">Maximum grant duration (days)</label><input id="policy-max-grant-days" type="number" name="maximumGrantDays" min="1" max="90" value="' + (initial.research.maximumGrantDays ?? 90) + '" required></div>' +
+        '<div><label for="policy-report-interval">Usage reporting interval (days)</label><input id="policy-report-interval" type="number" name="usageReportIntervalDays" min="7" max="90" value="' + (initial.research.usageReportIntervalDays ?? 30) + '" required></div>' +
+        '<div class="span-2"><div class="policy-safeguard"><strong>Non-disableable research safeguards</strong><p>Community review, external ethics evidence or an evidence-backed determination that ethics review is not required, an explicit benefit plan, independent decision-makers, and individual consent before any future real-data use are mandatory. This prototype grants synthetic-demo scope only.</p></div></div>' +
         '<div class="span-2"><label for="policy-rationale">Why is this policy being proposed or changed?</label><textarea id="policy-rationale" name="rationale" rows="3" minlength="30" maxlength="1200" required placeholder="Describe the community need and how the proposed rules were developed."></textarea></div>' +
         '<div class="span-2 form-footer"><p class="field-hint">Submitting creates a pending version. A different authorised reviewer must record the community adoption method and public summary before it becomes active.</p><button class="btn" type="submit">Submit policy proposal</button></div>' +
         '</form></section>'
@@ -811,7 +848,7 @@
   function viewOperations() {
     const moderator = ["reviewer", "admin"].includes(state.user.role);
     const communityMap = new Map();
-    if (moderator) {
+    if (state.user.role === "admin") {
       state.communityPolicies.forEach(policy => communityMap.set(policy.communityKey, {
         communityKey: policy.communityKey,
         communityName: policy.communityName
@@ -1121,6 +1158,274 @@
       '<div class="callout"><p>Administrative resets invalidate the account’s existing sessions, issue a temporary password once to the administrator, and require the user to choose a new password at their next sign-in. Self-service email reset is not configured because no email delivery provider is connected yet.</p></div>';
   }
 
+  function viewResearch() {
+    const moderator = ["reviewer", "admin"].includes(state.user.role);
+    const communityMap = new Map();
+    if (state.user.role === "admin") {
+      state.communityPolicies.forEach(policy => communityMap.set(policy.communityKey, {
+        communityKey: policy.communityKey,
+        communityName: policy.communityName
+      }));
+    }
+    state.memberships.filter(item => item.status === "active").forEach(membership => {
+      communityMap.set(membership.communityKey, {
+        communityKey: membership.communityKey,
+        communityName: membership.communityName
+      });
+    });
+    state.researchProposals.filter(item => item.submittedByMe).forEach(proposal => {
+      if (!communityMap.has(proposal.communityKey)) {
+        communityMap.set(proposal.communityKey, {
+          communityKey: proposal.communityKey,
+          communityName: proposal.communityName
+        });
+      }
+    });
+    const communities = Array.from(communityMap.values()).sort((a,b) => a.communityName.localeCompare(b.communityName));
+    const selectedKey = communities.some(item => item.communityKey === state.researchCommunityKey)
+      ? state.researchCommunityKey
+      : (communities[0] ? communities[0].communityKey : "");
+    const selectedCommunity = communities.find(item => item.communityKey === selectedKey);
+    const membership = state.memberships.find(item => item.communityKey === selectedKey && item.isMine && item.status === "active");
+    const policy = state.communityPolicies.find(item => item.communityKey === selectedKey);
+    const researchPolicy = {
+      maximumGrantDays: 90,
+      usageReportIntervalDays: 30,
+      ...(policy?.activeConfiguration?.research || {})
+    };
+    const proposals = state.researchProposals.filter(item => item.communityKey === selectedKey);
+    const grants = state.researchGrants.filter(item => item.communityKey === selectedKey);
+    const commitments = state.researchBenefitCommitments.filter(item => item.communityKey === selectedKey);
+    const reports = state.researchUsageReports.filter(item => item.communityName === (selectedCommunity?.communityName || ""));
+    const report = state.researchReport && state.researchReport.communityKey === selectedKey
+      ? state.researchReport
+      : null;
+
+    const communitySelect = '<label for="research-community">Community</label><select id="research-community" data-research-community>' +
+      communities.map(item => '<option value="' + escapeHtml(item.communityKey) + '"' +
+        (item.communityKey === selectedKey ? " selected" : "") + '>' + escapeHtml(item.communityName) + '</option>').join("") +
+      '</select>';
+
+    const benefitInput = (index, required) =>
+      '<div class="research-commitment-input"><strong>Benefit commitment ' + index + (required ? ' (required)' : ' (optional)') + '</strong>' +
+      '<label>Commitment title</label><input name="benefitTitle' + index + '" minlength="8" maxlength="140"' + (required ? ' required' : '') + ' placeholder="e.g. Return a community research briefing">' +
+      '<label>What will be delivered?</label><textarea name="benefitDescription' + index + '" rows="2" minlength="' + (required ? '30' : '0') + '" maxlength="700"' + (required ? ' required' : '') + ' placeholder="Describe a tangible benefit and how it will be delivered."></textarea>' +
+      '<label>Who benefits?</label><input name="benefitBeneficiary' + index + '" minlength="3" maxlength="120"' + (required ? ' required' : '') + ' placeholder="e.g. participating community members">' +
+      '<label>Target delivery date</label><input name="benefitDueAt' + index + '" type="datetime-local"' + (required ? ' required' : '') + '></div>';
+
+    const proposalForm = selectedCommunity && membership
+      ? '<section class="panel"><div class="section-head"><div><h2>Submit a community research proposal</h2><p>Only active members can sponsor proposals for their community.</p></div></div>' +
+        '<form id="research-proposal-form" class="form-grid">' +
+        '<div class="span-2"><label>Community</label><input value="' + escapeHtml(selectedCommunity.communityName) + '" disabled></div>' +
+        '<div class="span-2"><label for="research-title">Proposal title</label><input id="research-title" name="title" minlength="10" maxlength="180" required></div>' +
+        '<div class="span-2"><label for="research-summary">Public proposal summary</label><textarea id="research-summary" name="publicSummary" rows="3" minlength="40" maxlength="2000" required placeholder="Explain the proposed work in language community members can understand. Do not include personal or health case details."></textarea></div>' +
+        '<div class="span-2"><label for="research-question">Research question or objective</label><textarea id="research-question" name="researchQuestion" rows="3" minlength="30" maxlength="1200" required></textarea></div>' +
+        '<div class="span-2"><label for="research-method">Methodology summary</label><textarea id="research-method" name="methodologySummary" rows="3" minlength="40" maxlength="2000" required placeholder="Describe the planned method, outputs and how synthetic information will be used."></textarea></div>' +
+        '<div><label for="research-purpose">Proposed purpose</label><select id="research-purpose" name="purpose"><option value="research">Research</option><option value="ai">AI research or evaluation</option></select></div>' +
+        '<div><label for="research-lead">Lead researcher</label><input id="research-lead" name="leadResearcher" minlength="2" maxlength="120" required></div>' +
+        '<div class="span-2"><label for="research-org">Lead organisation</label><input id="research-org" name="leadOrganisation" minlength="2" maxlength="180" required></div>' +
+        '<div class="span-2 research-scope-lock"><strong>Locked data scope: Synthetic demonstration only</strong><p>No real participant, patient, mental-health or identifiable records can be requested through this prototype. This proposal will not create an endpoint that releases data.</p></div>' +
+        '<div class="span-2"><label>Permitted synthetic metadata categories</label>' +
+        '<div class="research-category-grid">' +
+        '<label class="policy-check"><input type="checkbox" name="dataCategories" value="synthetic-governance-metadata"> Synthetic governance metadata</label>' +
+        '<label class="policy-check"><input type="checkbox" name="dataCategories" value="synthetic-consent-metadata"> Synthetic consent metadata</label>' +
+        '<label class="policy-check"><input type="checkbox" name="dataCategories" value="synthetic-operations-metadata"> Synthetic operations metadata</label>' +
+        '</div></div>' +
+        '<div><label for="research-access-mode">Access mode</label><select id="research-access-mode" name="accessMode"><option value="aggregate-only">Aggregate summaries only</option><option value="synthetic-records">Synthetic demonstration records</option></select></div>' +
+        '<div><label for="research-duration">Requested duration (days)</label><input id="research-duration" name="requestedDurationDays" type="number" min="1" max="' + Number(researchPolicy.maximumGrantDays) + '" value="30" required></div>' +
+        '<div class="span-2"><label for="research-retention">Retention and deletion plan</label><textarea id="research-retention" name="retentionAndDeletionPlan" rows="3" minlength="40" maxlength="1200" required placeholder="Explain how any permitted synthetic outputs will be retained and deleted at expiry."></textarea></div>' +
+        '<div class="span-2"><label for="research-security">Security and data minimisation plan</label><textarea id="research-security" name="securityAndMinimisationPlan" rows="3" minlength="40" maxlength="1600" required placeholder="Describe access restrictions, security controls and how the requested scope is minimised."></textarea></div>' +
+        '<div class="span-2"><label for="research-participant-safeguards">Participant safeguards and future real-data boundary</label><textarea id="research-participant-safeguards" name="participantSafeguardsPlan" rows="3" minlength="40" maxlength="1600" required placeholder="State that no real data is included. Explain that future real-data use would require separate legal/ethics review, community approval and individual consent as applicable."></textarea></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="futureRealDataBoundaryAcknowledged" required> I understand this request is synthetic-only and does not authorise future access to real participant data.</label></div>' +
+        '<div class="span-2"><h3>Community benefit-sharing plan</h3><p class="field-hint">At least one specific, time-bound benefit commitment is required.</p></div>' +
+        '<div class="span-2"><label for="benefit-summary">How will the community benefit?</label><textarea id="benefit-summary" name="communityBenefitSummary" rows="3" minlength="40" maxlength="1600" required></textarea></div>' +
+        '<div class="span-2"><label for="benefit-outputs">What results or outputs will be returned?</label><textarea id="benefit-outputs" name="returnOutputs" rows="2" minlength="30" maxlength="1200" required></textarea></div>' +
+        '<div class="span-2"><label for="benefit-capacity">Capacity-building commitments</label><textarea id="benefit-capacity" name="capacityBuilding" rows="2" minlength="30" maxlength="1200" required></textarea></div>' +
+        '<div class="span-2"><label for="benefit-oversight">How will the community oversee delivery?</label><textarea id="benefit-oversight" name="communityOversight" rows="2" minlength="30" maxlength="1200" required></textarea></div>' +
+        '<div class="span-2">' + benefitInput(1,true) + benefitInput(2,false) + '</div>' +
+        '<div class="span-2 form-footer"><p class="field-hint">A proposal must pass independent community review, record external ethics evidence or an evidence-backed determination that ethics review is not required, complete the prototype data-use acknowledgement, and pass a separate access review. Approval does not release any data.</p><button class="btn" type="submit">Submit research proposal</button></div>' +
+        '</form></section>'
+      : '<section class="panel empty-panel">You need active membership in a community before sponsoring a research proposal. Membership is a participation record, not proof of identity, lived experience or authority to represent a group.</section>';
+
+    const proposalCards = proposals.map(proposal => {
+      const stages = [
+        ["Community review", proposal.communityReview?.status || "pending"],
+        ["Ethics evidence", proposal.ethicsReview?.status || "pending"],
+        ["Data-use agreement", proposal.agreement?.countersigned ? "accepted" : (proposal.agreement?.requesterAccepted ? "in-progress" : "pending")],
+        ["Access decision", proposal.accessReview?.status || "pending"]
+      ];
+      const stageHtml = '<div class="research-stage-grid">' + stages.map(([label,status]) =>
+        '<div><span>' + escapeHtml(label) + '</span>' + statusPill(status) + '</div>'
+      ).join("") + '</div>';
+
+      const communityForm = proposal.canReviewCommunity
+        ? '<form class="research-review-form" data-community-research-review="' + escapeHtml(proposal.id) + '">' +
+          '<strong>Independent community review</strong><label>Outcome</label><select name="outcome"><option value="approved">Approve for next review stage</option><option value="rejected">Reject</option></select>' +
+          '<label>Community decision method</label><select name="decisionMethod">' +
+          (policy?.activeConfiguration?.decisionMaking?.allowedMethods || ["deliberation","consensus","election","appointment","other"]).map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(method) + '</option>').join("") +
+          '</select><label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="30" maxlength="1000" required></textarea>' +
+          '<label>Internal reviewer note</label><textarea name="internalNote" rows="2" minlength="20" maxlength="1000" required></textarea>' +
+          '<button class="btn" type="submit">Record community decision</button></form>'
+        : "";
+
+      const ethicsForm = proposal.canRecordEthics
+        ? '<form class="research-review-form" data-research-ethics="' + escapeHtml(proposal.id) + '">' +
+          '<strong>Record external ethics determination</strong><p class="field-hint">This records evidence from an external ethics body. The MINDCOMMON reviewer is not acting as an ethics committee.</p>' +
+          '<label>Recorded external outcome</label><select name="status"><option value="evidence-confirmed">Ethics approval evidenced</option><option value="not-required-confirmed">External determination: ethics review not required</option><option value="rejected">Ethics review did not approve</option></select>' +
+          '<label>Ethics body / committee</label><input name="bodyName" minlength="3" maxlength="180" required>' +
+          '<label>Evidence reference (not the document itself)</label><input name="evidenceReference" minlength="3" maxlength="240" required placeholder="Reference code or secure records location">' +
+          '<label>Determination summary</label><textarea name="determinationSummary" rows="2" minlength="30" maxlength="1200" required></textarea>' +
+          '<button class="btn" type="submit">Record ethics evidence</button></form>'
+        : "";
+
+      const agreementAccept = proposal.canAcceptAgreement
+        ? '<div class="research-agreement"><strong>Prototype data-use conditions</strong><p>By accepting, the sponsor acknowledges synthetic-only scope, purpose limitation, no re-identification, no redistribution, incident reporting and benefit/usage reporting obligations.</p><button class="btn" type="button" data-accept-research-agreement="' + escapeHtml(proposal.id) + '">Accept prototype conditions</button></div>'
+        : "";
+
+      const countersignForm = proposal.canCountersignAgreement
+        ? '<form class="research-review-form" data-research-countersign="' + escapeHtml(proposal.id) + '">' +
+          '<strong>Independent countersignature acknowledgement</strong><label>Confirm the controls and independence checks</label>' +
+          '<textarea name="acknowledgement" rows="2" minlength="30" maxlength="800" required placeholder="Confirm that the synthetic-only terms, review separation and expiry controls were checked."></textarea>' +
+          '<button class="btn" type="submit">Countersign prototype conditions</button></form>'
+        : "";
+
+      const accessReviewForm = proposal.canReviewAccess
+        ? '<form class="research-review-form" data-research-access-review="' + escapeHtml(proposal.id) + '">' +
+          '<strong>Final independent access review</strong><label>Decision</label><select name="outcome"><option value="approved">Approve synthetic-demo grant</option><option value="rejected">Reject access</option></select>' +
+          '<label>Internal decision note</label><textarea name="decisionNote" rows="2" minlength="30" maxlength="1200" required></textarea>' +
+          '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="30" maxlength="1000" required></textarea>' +
+          '<button class="btn" type="submit">Record access decision</button></form>'
+        : "";
+
+      const activateButton = proposal.canActivate
+        ? '<div class="research-agreement"><strong>Grant activation</strong><p>Activation creates a time-limited authorisation record for the synthetic demonstration scope only. No data is delivered by this action.</p>' +
+          '<button class="btn" type="button" data-activate-research="' + escapeHtml(proposal.id) + '">Activate synthetic grant</button></div>'
+        : "";
+
+      const withdrawButton = proposal.submittedByMe && !["rejected","withdrawn","expired"].includes(proposal.status)
+        ? '<button class="btn secondary" type="button" data-withdraw-research="' + escapeHtml(proposal.id) + '">Withdraw proposal</button>'
+        : "";
+
+      const benefitCommitments = (proposal.benefitPlan?.commitments || []).map(item =>
+        '<li><strong>' + escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.beneficiary) + ' · Due ' + escapeHtml(formatDate(item.dueAt)) + '</span><p>' + escapeHtml(item.description) + '</p></li>'
+      ).join("");
+
+      return '<article class="research-proposal-card"><div class="record-head"><div><span class="eyebrow">' +
+        escapeHtml(proposal.communityName) + ' · Policy v' + Number(proposal.policyVersion) + '</span><h3>' + escapeHtml(proposal.title) +
+        '</h3><small>Submitted by ' + escapeHtml(proposal.submittedByName) + ' · ' + escapeHtml(formatDate(proposal.submittedAt)) + '</small></div>' +
+        statusPill(proposal.status) + '</div>' +
+        '<p>' + escapeHtml(proposal.publicSummary) + '</p>' +
+        '<div class="research-facts"><div><span>Purpose</span><strong>' + escapeHtml(proposal.purpose) + '</strong></div>' +
+        '<div><span>Scope</span><strong>Synthetic demo only</strong></div>' +
+        '<div><span>Access mode</span><strong>' + escapeHtml(proposal.accessMode) + '</strong></div>' +
+        '<div><span>Requested term</span><strong>' + Number(proposal.requestedDurationDays) + ' days</strong></div>' +
+        '<div><span>Lead</span><strong>' + escapeHtml(proposal.leadResearcher) + '</strong></div>' +
+        '<div><span>Organisation</span><strong>' + escapeHtml(proposal.leadOrganisation) + '</strong></div></div>' +
+        '<div class="research-public-detail"><strong>Research question</strong><p>' + escapeHtml(proposal.researchQuestion) + '</p>' +
+        '<strong>Methodology</strong><p>' + escapeHtml(proposal.methodologySummary) + '</p>' +
+        '<strong>Community benefit</strong><p>' + escapeHtml(proposal.benefitPlan?.communityBenefitSummary || "") + '</p>' +
+        '<strong>Return outputs</strong><p>' + escapeHtml(proposal.benefitPlan?.returnOutputs || "") + '</p>' +
+        '<strong>Capacity building</strong><p>' + escapeHtml(proposal.benefitPlan?.capacityBuilding || "") + '</p>' +
+        '<strong>Community oversight</strong><p>' + escapeHtml(proposal.benefitPlan?.communityOversight || "") + '</p>' +
+        (benefitCommitments ? '<strong>Specific commitments</strong><ul>' + benefitCommitments + '</ul>' : '') + '</div>' +
+        '<div class="research-stages"><strong>Review and agreement pathway</strong>' + stageHtml + '</div>' +
+        (proposal.communityReview?.publicSummary ? '<div class="research-decision-note"><strong>Community decision</strong><p>' + escapeHtml(proposal.communityReview.publicSummary) + '</p></div>' : '') +
+        (proposal.ethicsReview?.determinationSummary ? '<div class="research-decision-note"><strong>External ethics evidence record</strong><p>' + escapeHtml(proposal.ethicsReview.bodyName) + ' · ' + escapeHtml(proposal.ethicsReview.evidenceReference) + '</p><p>' + escapeHtml(proposal.ethicsReview.determinationSummary) + '</p></div>' : '') +
+        (proposal.accessReview?.publicSummary ? '<div class="research-decision-note"><strong>Access decision</strong><p>' + escapeHtml(proposal.accessReview.publicSummary) + '</p></div>' : '') +
+        communityForm + ethicsForm + agreementAccept + countersignForm + accessReviewForm + activateButton +
+        (proposal.status === "active" ? '<p class="research-scope-lock"><strong>Grant active.</strong> This approval is a governance record for synthetic demonstration scope only. It does not expose a dataset or authorise real-data use.</p>' : '') +
+        '<div class="research-card-actions">' + withdrawButton + '</div>' +
+        '</article>';
+    }).join("");
+
+    const grantCards = grants.map(grant => {
+      const usageForm = grant.isMine && ["active","suspended"].includes(grant.status)
+        ? '<form class="research-review-form" data-research-usage-report="' + escapeHtml(grant.id) + '">' +
+          '<strong>Submit periodic usage report</strong><label>Reporting period start</label><input name="periodStart" type="datetime-local" required>' +
+          '<label>Reporting period end</label><input name="periodEnd" type="datetime-local" required>' +
+          '<label>Synthetic records used</label><input name="syntheticRecordsUsed" type="number" min="0" max="1000000" value="0" required>' +
+          '<label>Public output summary</label><textarea name="publicOutputSummary" rows="2" minlength="30" maxlength="1600" required></textarea>' +
+          '<label>Benefit progress summary</label><textarea name="benefitProgressSummary" rows="2" minlength="30" maxlength="1200" required></textarea>' +
+          '<label class="policy-check"><input type="checkbox" name="incidentReported"> Report a potential incident</label>' +
+          '<label>Incident summary (required only when an incident is reported)</label><textarea name="incidentSummary" rows="2" maxlength="1200" placeholder="Do not include personal or health information."></textarea>' +
+          '<button class="btn" type="submit">Submit usage report</button></form>'
+        : "";
+      const grantActions = '<div class="research-card-actions">' +
+        (grant.canRevoke && ["active","suspended"].includes(grant.status) ? '<button class="btn danger" type="button" data-revoke-research-grant="' + escapeHtml(grant.id) + '">Revoke grant</button>' : '') +
+        (grant.canSuspend && grant.status === "active" ? '<button class="btn secondary" type="button" data-suspend-research-grant="' + escapeHtml(grant.id) + '">Suspend grant</button>' : '') +
+        '</div>';
+      return '<article class="research-grant-card"><div class="record-head"><div><h3>' + escapeHtml(grant.proposalTitle) + '</h3><small>' +
+        escapeHtml(grant.communityName) + ' · Grantee: ' + escapeHtml(grant.granteeName) + '</small></div>' + statusPill(grant.status) + '</div>' +
+        '<div class="research-facts"><div><span>Scope</span><strong>' + escapeHtml(grant.dataScope) + '</strong></div>' +
+        '<div><span>Purpose</span><strong>' + escapeHtml(grant.purpose) + '</strong></div>' +
+        '<div><span>Activated</span><strong>' + escapeHtml(formatDate(grant.startsAt)) + '</strong></div>' +
+        '<div><span>Expires</span><strong>' + escapeHtml(formatDate(grant.expiresAt)) + '</strong></div>' +
+        '<div><span>Next report due</span><strong>' + escapeHtml(formatDate(grant.nextReportDueAt)) + '</strong></div></div>' +
+        (grant.reportOverdue ? '<p class="research-warning">Usage reporting is overdue. Review the grant conditions.</p>' : '') +
+        (grant.suspensionReason ? '<p class="research-warning">' + escapeHtml(grant.suspensionReason) + '</p>' : '') +
+        '<p class="field-hint">This grant is an approval record only. No dataset download, query or personal record access is provided by MINDCOMMON v0.9.</p>' +
+        usageForm + grantActions + '</article>';
+    }).join("");
+
+    const reportCards = reports.map(reportItem => {
+      const reviewForm = reportItem.canReview && reportItem.status === "submitted"
+        ? '<form class="research-review-form" data-review-research-report="' + escapeHtml(reportItem.id) + '">' +
+          '<strong>Review usage report</strong><label>Decision</label><select name="status"><option value="accepted">Accept report</option><option value="follow-up-required">Request follow-up</option></select>' +
+          '<label>Review note</label><textarea name="reviewNote" rows="2" minlength="20" maxlength="800" required></textarea>' +
+          '<button class="btn" type="submit">Record report review</button></form>'
+        : "";
+      return '<article class="research-report-card"><div class="record-head"><div><strong>' + escapeHtml(reportItem.communityName) + '</strong><small>Submitted by ' +
+        escapeHtml(reportItem.submittedByName) + ' · ' + escapeHtml(formatDate(reportItem.createdAt)) + '</small></div>' + statusPill(reportItem.status) + '</div>' +
+        '<p><strong>Period:</strong> ' + escapeHtml(formatDate(reportItem.periodStart)) + ' – ' + escapeHtml(formatDate(reportItem.periodEnd)) +
+        ' · <strong>Synthetic records:</strong> ' + Number(reportItem.syntheticRecordsUsed) + '</p>' +
+        '<p><strong>Outputs:</strong> ' + escapeHtml(reportItem.publicOutputSummary) + '</p>' +
+        '<p><strong>Benefit progress:</strong> ' + escapeHtml(reportItem.benefitProgressSummary) + '</p>' +
+        (reportItem.incidentReported ? '<p class="research-warning"><strong>Incident reported:</strong> ' + escapeHtml(reportItem.incidentSummary) + '</p>' : '') +
+        (reportItem.reviewNote ? '<p class="field-hint">Review note: ' + escapeHtml(reportItem.reviewNote) + '</p>' : '') +
+        reviewForm + '</article>';
+    }).join("");
+
+    const benefitCards = commitments.map(item => {
+      const updateForm = item.canUpdate
+        ? '<form class="research-review-form" data-benefit-progress="' + escapeHtml(item.id) + '">' +
+          '<strong>Update commitment progress</strong><label>Status</label><select name="status">' +
+          ["planned","in-progress","blocked","completed"].map(value => '<option value="' + value + '"' + (value === item.status ? " selected" : "") + '>' + value.replace("-", " ") + '</option>').join("") +
+          '</select><label>Progress note</label><textarea name="note" rows="2" minlength="20" maxlength="800" required></textarea>' +
+          '<button class="btn secondary" type="submit">Update commitment</button></form>'
+        : "";
+      const latest = Array.isArray(item.progress) && item.progress.length ? item.progress[item.progress.length - 1] : null;
+      return '<article class="research-benefit-card"><div class="record-head"><div><h3>' + escapeHtml(item.title) + '</h3><small>' + escapeHtml(item.beneficiary) +
+        ' · Due ' + escapeHtml(formatDate(item.dueAt)) + '</small></div>' + statusPill(item.status) + '</div>' +
+        '<p>' + escapeHtml(item.description) + '</p>' +
+        (latest ? '<p class="field-hint">Latest update: ' + escapeHtml(latest.note) + ' · ' + escapeHtml(formatDate(latest.updatedAt)) + '</p>' : '') +
+        updateForm + '</article>';
+    }).join("");
+
+    const reportPanel = report
+      ? '<section class="research-report-summary"><div class="section-head"><div><h2>Community research governance report</h2><p>Generated ' + escapeHtml(formatDate(report.generatedAt)) + '</p></div>' +
+        statusPill(report.complianceStatus) + '</div><div class="grid research-metrics">' +
+        '<article class="stat"><div class="label">Research proposals</div><div class="value">' + Object.values(report.proposalCounts).reduce((a,b)=>a+Number(b),0) + '</div><div class="hint">' + Number(report.proposalCounts.active) + ' active</div></article>' +
+        '<article class="stat"><div class="label">Access grants</div><div class="value">' + Object.values(report.grantCounts).reduce((a,b)=>a+Number(b),0) + '</div><div class="hint">' + Number(report.grantCounts.active) + ' active · ' + Number(report.grantCounts.suspended) + ' suspended</div></article>' +
+        '<article class="stat"><div class="label">Benefit commitments</div><div class="value">' + Object.values(report.commitmentCounts).reduce((a,b)=>a+Number(b),0) + '</div><div class="hint">' + Number(report.commitmentCounts.completed) + ' completed · ' + Number(report.overdueCommitments) + ' overdue</div></article>' +
+        '</div><p class="field-hint">Usage reports overdue: ' + Number(report.overdueReports) + ' · Potential incidents reported: ' + Number(report.reportCounts.incidentReports) +
+        ' · Real-data access enabled: No</p><p class="field-hint">This is an operational summary, not a legal, ethics or community legitimacy certification.</p></section>'
+      : '<section class="panel empty-panel">Select a community with active membership to view its research governance report.</section>';
+
+    return '<div class="governance-disclaimer"><strong>Community research and data access governance</strong><p>Every proposal and grant in this prototype is restricted to synthetic demonstration metadata. Community approval, external ethics evidence and a completed agreement are governance records, not permission to access real mental-health or participant data. Any future real-data use would require separate legal and privacy review, appropriate ethics approval, community authorisation and individual consent where applicable.</p></div>' +
+      '<div class="section-head"><div><h2>Research governance workspace</h2><p>Review proposals, record external evidence, oversee time-limited grants and track commitments.</p></div><button type="button" class="btn secondary" data-action="refresh-research">Refresh workspace</button></div>' +
+      (communities.length ? '<div class="operations-community-filter">' + communitySelect + '<span class="field-hint">Maximum grant: ' + Number(researchPolicy.maximumGrantDays) + ' days · Usage reporting every ' + Number(researchPolicy.usageReportIntervalDays) + ' days · Synthetic-only</span></div>' : '<div class="panel empty-panel">No community membership or policy is available to this account.</div>') +
+      proposalForm +
+      '<div class="section-head"><div><h2>Research proposals</h2><p>' + proposals.length + ' proposal(s) in this community.</p></div></div>' +
+      (proposalCards || '<div class="panel empty-panel">No research proposals have been submitted for this community.</div>') +
+      '<div class="section-head"><div><h2>Active and historic grants</h2><p>' + grants.length + ' grant record(s). All grants are synthetic-demo only.</p></div></div>' +
+      (grantCards || '<div class="panel empty-panel">No research grants have been activated.</div>') +
+      '<div class="section-head"><div><h2>Benefit-sharing commitments</h2><p>' + commitments.length + ' tracked community benefit commitment(s).</p></div></div>' +
+      (benefitCards || '<div class="panel empty-panel">Benefit commitments will appear here after a proposal receives a grant.</div>') +
+      '<div class="section-head"><div><h2>Usage reports</h2><p>' + reports.length + ' report(s) visible to this account.</p></div></div>' +
+      (reportCards || '<div class="panel empty-panel">No usage reports are recorded for this community.</div>') +
+      reportPanel;
+  }
+
   function viewChangePassword() {
     return '<section class="auth-card password-change-card"><span class="eyebrow">ACCOUNT SECURITY</span><h2>Choose a new password</h2>' +
       '<p class="auth-intro">An administrator reset your password. Set a new private password before using MINDCOMMON.</p>' +
@@ -1141,6 +1446,7 @@
     policies: { title: "Governance policies", render: viewPolicies },
     decisions: { title: "Decision register & appeals", render: viewDecisions },
     operations: { title: "Meetings & operations", render: viewOperations },
+    research: { title: "Research & data access", render: viewResearch },
     users: { title: "User management", render: viewUsers },
     "change-password": { title: "Change password", render: viewChangePassword }
   };
@@ -1170,6 +1476,25 @@
       state.consents = [];
       state.requests = [];
       state.events = [];
+      state.governanceProposals = [];
+      state.memberships = [];
+      state.nominations = [];
+      state.conflictDeclarations = [];
+      state.governanceDecisions = [];
+      state.governanceAppeals = [];
+      state.communityPolicies = [];
+      state.operationsMeetings = [];
+      state.operationsResolutions = [];
+      state.operationsActions = [];
+      state.operationsMembers = [];
+      state.operationsAttendance = {};
+      state.operationsReport = null;
+      state.researchProposals = [];
+      state.researchGrants = [];
+      state.researchUsageReports = [];
+      state.researchBenefitCommitments = [];
+      state.researchReport = null;
+      state.researchCommunityKey = "";
       state.adminUsers = [];
       state.resetCredential = null;
       state.authMode = "login";
@@ -1410,6 +1735,15 @@
         attendanceRecordRequired: true,
         resolutionsRequireAgendaItem: true,
         minimumMeetingNoticeHours: 24
+      },
+      research: {
+        communityReviewRequired: true,
+        ethicsEvidenceRequired: true,
+        benefitPlanRequired: true,
+        independentReviewRequired: true,
+        participantConsentRequiredForFutureRealData: true,
+        maximumGrantDays: 90,
+        usageReportIntervalDays: 30
       }
     };
   }
@@ -1419,7 +1753,8 @@
     const config = {
       ...defaults,
       ...(configuration || {}),
-      operations: { ...defaults.operations, ...((configuration && configuration.operations) || {}) }
+      operations: { ...defaults.operations, ...((configuration && configuration.operations) || {}) },
+      research: { ...defaults.research, ...((configuration && configuration.research) || {}) }
     };
     const setValue = (name, value) => {
       const field = form.elements.namedItem(name);
@@ -1453,12 +1788,14 @@
     setChecked("attendanceRecordRequired", config.operations.attendanceRecordRequired);
     setChecked("resolutionsRequireAgendaItem", config.operations.resolutionsRequireAgendaItem);
     setValue("minimumMeetingNoticeHours", config.operations.minimumMeetingNoticeHours);
+    setValue("maximumGrantDays", config.research.maximumGrantDays);
+    setValue("usageReportIntervalDays", config.research.usageReportIntervalDays);
   }
 
   function defaultOperationsCommunityKey() {
     if (state.operationsCommunityKey) return state.operationsCommunityKey;
     const moderator = ["reviewer", "admin"].includes(state.user?.role);
-    if (moderator && state.communityPolicies.length) return state.communityPolicies[0].communityKey;
+    if (state.user?.role === "admin" && state.communityPolicies.length) return state.communityPolicies[0].communityKey;
     const membership = state.memberships.find(item => item.status === "active");
     return membership ? membership.communityKey : "";
   }
@@ -1471,10 +1808,13 @@
       state.operationsReport = null;
       return;
     }
-    const [members, report] = await Promise.all([
+    const canViewReport = state.user?.role === "admin" ||
+      state.memberships.some(item => item.communityKey === key && item.status === "active");
+    const requests = [
       api("/operations/members?communityKey=" + encodeURIComponent(key)),
-      api("/operations/reports/" + encodeURIComponent(key))
-    ]);
+      canViewReport ? api("/operations/reports/" + encodeURIComponent(key)) : Promise.resolve({ report: null })
+    ];
+    const [members, report] = await Promise.all(requests);
     state.operationsMembers = Array.isArray(members.members) ? members.members : [];
     state.operationsReport = report.report || null;
   }
@@ -1659,6 +1999,299 @@
       handleApiError(error);
     } finally {
       setBusy(form, false);
+    }
+  }
+
+  function defaultResearchCommunityKey() {
+    if (state.researchCommunityKey) return state.researchCommunityKey;
+    const membership = state.memberships.find(item => item.status === "active");
+    if (membership) return membership.communityKey;
+    const ownProposal = state.researchProposals.find(item => item.submittedByMe);
+    if (ownProposal) return ownProposal.communityKey;
+    return state.user?.role === "admin" && state.communityPolicies.length
+      ? state.communityPolicies[0].communityKey
+      : "";
+  }
+
+  async function loadResearchContext(communityKey) {
+    const key = String(communityKey || "").trim().toLocaleLowerCase();
+    state.researchCommunityKey = key;
+    if (!key) {
+      state.researchReport = null;
+      return;
+    }
+    const canViewReport = state.user?.role === "admin" ||
+      state.memberships.some(item => item.communityKey === key && item.status === "active");
+    const result = canViewReport
+      ? await api("/research/report/" + encodeURIComponent(key))
+      : { report: null };
+    state.researchReport = result.report || null;
+  }
+
+  async function refreshResearch(message) {
+    try {
+      await loadData();
+      if (state.researchCommunityKey) await loadResearchContext(state.researchCommunityKey);
+      render();
+      if (message) flash(message);
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  function collectResearchCommitments(values) {
+    const commitments = [];
+    for (let index = 1; index <= 2; index += 1) {
+      const title = String(values.get("benefitTitle" + index) || "").trim();
+      const description = String(values.get("benefitDescription" + index) || "").trim();
+      const beneficiary = String(values.get("benefitBeneficiary" + index) || "").trim();
+      const dueAt = String(values.get("benefitDueAt" + index) || "").trim();
+      if (!title && !description && !beneficiary && !dueAt) continue;
+      if (!title || !description || !beneficiary || !dueAt) {
+        throw new Error("Complete every field for each benefit commitment, or leave the optional commitment blank.");
+      }
+      commitments.push({ title, description, beneficiary, dueAt: formDateToIso(dueAt) });
+    }
+    return commitments;
+  }
+
+  async function submitResearchProposal(form) {
+    const values = new FormData(form);
+    const commitments = collectResearchCommitments(values);
+    const membership = state.memberships.find(item =>
+      item.communityKey === state.researchCommunityKey && item.isMine && item.status === "active"
+    );
+    if (!membership) {
+      flash("An active membership in this community is required to sponsor a research proposal.", "error");
+      return;
+    }
+    const body = {
+      communityName: membership.communityName,
+      title: values.get("title"),
+      publicSummary: values.get("publicSummary"),
+      researchQuestion: values.get("researchQuestion"),
+      methodologySummary: values.get("methodologySummary"),
+      purpose: values.get("purpose"),
+      leadResearcher: values.get("leadResearcher"),
+      leadOrganisation: values.get("leadOrganisation"),
+      dataScope: "synthetic-demo",
+      dataCategories: values.getAll("dataCategories"),
+      accessMode: values.get("accessMode"),
+      requestedDurationDays: Number(values.get("requestedDurationDays")),
+      retentionAndDeletionPlan: values.get("retentionAndDeletionPlan"),
+      securityAndMinimisationPlan: values.get("securityAndMinimisationPlan"),
+      participantSafeguardsPlan: values.get("participantSafeguardsPlan"),
+      futureRealDataBoundaryAcknowledged: values.get("futureRealDataBoundaryAcknowledged") === "on",
+      benefitPlan: {
+        communityBenefitSummary: values.get("communityBenefitSummary"),
+        returnOutputs: values.get("returnOutputs"),
+        capacityBuilding: values.get("capacityBuilding"),
+        communityOversight: values.get("communityOversight"),
+        commitments
+      }
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/proposals", { method: "POST", body });
+      await refreshResearch("Research proposal submitted for independent community review.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitCommunityResearchReview(form) {
+    const values = new FormData(form);
+    const body = {
+      outcome: values.get("outcome"),
+      decisionMethod: values.get("decisionMethod"),
+      publicSummary: values.get("publicSummary"),
+      internalNote: values.get("internalNote")
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/proposals/" + encodeURIComponent(form.dataset.communityResearchReview) + "/community-review", {
+        method: "POST", body
+      });
+      await refreshResearch("Community research decision recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitResearchEthicsEvidence(form) {
+    const values = new FormData(form);
+    const body = {
+      status: values.get("status"),
+      bodyName: values.get("bodyName"),
+      evidenceReference: values.get("evidenceReference"),
+      determinationSummary: values.get("determinationSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/proposals/" + encodeURIComponent(form.dataset.researchEthics) + "/ethics-evidence", {
+        method: "POST", body
+      });
+      await refreshResearch("External ethics determination evidence recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function countersignResearchAgreement(form) {
+    const values = new FormData(form);
+    setBusy(form, true);
+    try {
+      await api("/research/proposals/" + encodeURIComponent(form.dataset.researchCountersign) + "/agreement/countersign", {
+        method: "POST",
+        body: { acknowledgement: values.get("acknowledgement") }
+      });
+      await refreshResearch("Independent prototype agreement acknowledgement recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function reviewResearchAccess(form) {
+    const values = new FormData(form);
+    const body = {
+      outcome: values.get("outcome"),
+      decisionNote: values.get("decisionNote"),
+      publicSummary: values.get("publicSummary")
+    };
+    setBusy(form, true);
+    try {
+      await api("/research/proposals/" + encodeURIComponent(form.dataset.researchAccessReview) + "/access-review", {
+        method: "POST", body
+      });
+      await refreshResearch("Final research access review recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitResearchUsageReport(form) {
+    const values = new FormData(form);
+    const body = {
+      periodStart: formDateToIso(values.get("periodStart")),
+      periodEnd: formDateToIso(values.get("periodEnd")),
+      syntheticRecordsUsed: Number(values.get("syntheticRecordsUsed")),
+      purposeComplianceConfirmed: true,
+      publicOutputSummary: values.get("publicOutputSummary"),
+      benefitProgressSummary: values.get("benefitProgressSummary"),
+      incidentReported: values.get("incidentReported") === "on",
+      incidentSummary: values.get("incidentReported") === "on" ? values.get("incidentSummary") : "",
+      containsPersonalData: false
+    };
+    setBusy(form, true);
+    try {
+      const result = await api("/research/grants/" + encodeURIComponent(form.dataset.researchUsageReport) + "/usage-reports", {
+        method: "POST", body
+      });
+      await refreshResearch(result.message || "Usage report submitted.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function reviewResearchUsageReport(form) {
+    const values = new FormData(form);
+    const body = { status: values.get("status"), reviewNote: values.get("reviewNote") };
+    setBusy(form, true);
+    try {
+      await api("/research/usage-reports/" + encodeURIComponent(form.dataset.reviewResearchReport) + "/review", {
+        method: "POST", body
+      });
+      await refreshResearch("Usage report review recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function updateResearchBenefit(form) {
+    const values = new FormData(form);
+    const body = { status: values.get("status"), note: values.get("note") };
+    setBusy(form, true);
+    try {
+      await api("/research/benefit-commitments/" + encodeURIComponent(form.dataset.benefitProgress) + "/update", {
+        method: "POST", body
+      });
+      await refreshResearch("Community benefit commitment updated.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function performResearchAction(button) {
+    const id = button.dataset.acceptResearchAgreement || button.dataset.activateResearch ||
+      button.dataset.withdrawResearch || button.dataset.revokeResearchGrant || button.dataset.suspendResearchGrant;
+    if (!id) return;
+
+    if (button.dataset.acceptResearchAgreement) {
+      if (!window.confirm("Acknowledge the MINDCOMMON v0.9 prototype data-use conditions? This is not an electronic legal signature.")) return;
+      try {
+        await api("/research/proposals/" + encodeURIComponent(id) + "/agreement/accept", { method: "POST" });
+        await refreshResearch("Prototype data-use conditions acknowledged.");
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
+    if (button.dataset.activateResearch) {
+      if (!window.confirm("Activate a time-limited synthetic-demo governance grant? This does not release or expose any dataset.")) return;
+      try {
+        const result = await api("/research/proposals/" + encodeURIComponent(id) + "/activate", { method: "POST" });
+        await refreshResearch(result.message || "Synthetic-demo grant activated.");
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
+    if (button.dataset.withdrawResearch) {
+      if (!window.confirm("Withdraw this research proposal? Any active grant attached to it will be revoked.")) return;
+      try {
+        await api("/research/proposals/" + encodeURIComponent(id) + "/withdraw", { method: "POST" });
+        await refreshResearch("Research proposal withdrawn.");
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
+    const reason = window.prompt(button.dataset.suspendResearchGrant
+      ? "Explain why this grant should be suspended."
+      : "Explain why this grant should be revoked.");
+    if (!reason || reason.trim().length < 30) {
+      flash("Enter a reason of at least 30 characters.", "error");
+      return;
+    }
+    try {
+      if (button.dataset.suspendResearchGrant) {
+        await api("/research/grants/" + encodeURIComponent(id) + "/suspend", { method: "POST", body: { reason: reason.trim() } });
+        await refreshResearch("Research grant suspended.");
+      } else {
+        await api("/research/grants/" + encodeURIComponent(id) + "/revoke", { method: "POST", body: { reason: reason.trim() } });
+        await refreshResearch("Research grant revoked.");
+      }
+    } catch (error) {
+      handleApiError(error);
     }
   }
 
@@ -1913,6 +2546,15 @@
         attendanceRecordRequired: values.get("attendanceRecordRequired") === "on",
         resolutionsRequireAgendaItem: values.get("resolutionsRequireAgendaItem") === "on",
         minimumMeetingNoticeHours: readNumber("minimumMeetingNoticeHours")
+      },
+      research: {
+        communityReviewRequired: true,
+        ethicsEvidenceRequired: true,
+        benefitPlanRequired: true,
+        independentReviewRequired: true,
+        participantConsentRequiredForFutureRealData: true,
+        maximumGrantDays: readNumber("maximumGrantDays"),
+        usageReportIntervalDays: readNumber("usageReportIntervalDays")
       }
     };
     const body = {
@@ -2035,6 +2677,25 @@
     state.consents = [];
     state.requests = [];
     state.events = [];
+    state.governanceProposals = [];
+    state.memberships = [];
+    state.nominations = [];
+    state.conflictDeclarations = [];
+    state.governanceDecisions = [];
+    state.governanceAppeals = [];
+    state.communityPolicies = [];
+    state.operationsMeetings = [];
+    state.operationsResolutions = [];
+    state.operationsActions = [];
+    state.operationsMembers = [];
+    state.operationsAttendance = {};
+    state.operationsReport = null;
+    state.researchProposals = [];
+    state.researchGrants = [];
+    state.researchUsageReports = [];
+    state.researchBenefitCommitments = [];
+    state.researchReport = null;
+    state.researchCommunityKey = "";
     state.adminUsers = [];
     state.resetCredential = null;
     state.view = "overview";
@@ -2045,6 +2706,16 @@
 
 
   document.addEventListener("change", async event => {
+    const researchCommunity = event.target.closest('select[data-research-community]');
+    if (researchCommunity) {
+      try {
+        await loadResearchContext(researchCommunity.value);
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
     const operationsCommunity = event.target.closest('select[data-operations-community]');
     if (operationsCommunity) {
       try {
@@ -2098,6 +2769,14 @@
           try {
             const key = defaultOperationsCommunityKey();
             if (key) await loadOperationsContext(key);
+          } catch (error) {
+            handleApiError(error);
+          }
+        }
+        if (nav.dataset.view === "research") {
+          try {
+            const key = defaultResearchCommunityKey();
+            if (key) await loadResearchContext(key);
           } catch (error) {
             handleApiError(error);
           }
@@ -2189,7 +2868,19 @@
       return;
     }
 
+    const researchAction = event.target.closest(
+      "[data-accept-research-agreement], [data-activate-research], [data-withdraw-research], [data-revoke-research-grant], [data-suspend-research-grant]"
+    );
+    if (researchAction) {
+      await performResearchAction(researchAction);
+      return;
+    }
+
     const action = event.target.closest("[data-action]");
+    if (action && action.dataset.action === "refresh-research") {
+      await refreshResearch("Research governance workspace refreshed.");
+      return;
+    }
     if (action && action.dataset.action === "refresh-operations") {
       await refreshOperations("Meetings and operations refreshed.");
       return;
@@ -2229,6 +2920,14 @@
     else if (form.matches("[data-meeting-resolution]")) await submitOperationsResolution(form);
     else if (form.matches("[data-create-action]")) await createOperationsAction(form);
     else if (form.matches("[data-update-action]")) await updateOperationsAction(form);
+    else if (form.id === "research-proposal-form") await submitResearchProposal(form);
+    else if (form.matches("[data-community-research-review]")) await submitCommunityResearchReview(form);
+    else if (form.matches("[data-research-ethics]")) await submitResearchEthicsEvidence(form);
+    else if (form.matches("[data-research-countersign]")) await countersignResearchAgreement(form);
+    else if (form.matches("[data-research-access-review]")) await reviewResearchAccess(form);
+    else if (form.matches("[data-research-usage-report]")) await submitResearchUsageReport(form);
+    else if (form.matches("[data-review-research-report]")) await reviewResearchUsageReport(form);
+    else if (form.matches("[data-benefit-progress]")) await updateResearchBenefit(form);
     else if (form.id === "membership-form") await submitMembership(form);
     else if (form.matches("[data-membership-review]")) await reviewMembership(form);
     else if (form.matches("[data-nomination-membership]")) await submitNomination(form);

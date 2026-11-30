@@ -779,3 +779,217 @@ test("older community policy payloads receive v0.8 operational defaults", () => 
   assert.equal(result.data.operations.minutesRequired, true);
   assert.equal(result.data.operations.minimumMeetingNoticeHours, 24);
 });
+
+
+test("research proposal schema accepts only the synthetic scope and enumerated metadata", () => {
+  const { researchProposalSchema } = require("../server/validation/schemas");
+  const proposal = {
+    communityName: "Advocate Group",
+    title: "Evaluate community governance participation",
+    publicSummary: "This proposal evaluates how the community governance process is being used in a synthetic demonstration setting.",
+    researchQuestion: "How do community members understand and participate in documented governance decisions?",
+    methodologySummary: "Review synthetic governance metadata and publish aggregate descriptive findings without linking records to real people.",
+    purpose: "research",
+    leadResearcher: "Research Lead",
+    leadOrganisation: "Public Interest Research Unit",
+    dataScope: "synthetic-demo",
+    dataCategories: ["synthetic-governance-metadata", "synthetic-operations-metadata"],
+    accessMode: "aggregate-only",
+    requestedDurationDays: 30,
+    retentionAndDeletionPlan: "Retain only the approved synthetic output for the approved period and delete working copies at grant expiry.",
+    securityAndMinimisationPlan: "Use role-restricted accounts, minimum necessary synthetic fields, secure storage and no attempt to link records to real people.",
+    participantSafeguardsPlan: "No real participant records are included. Any future real-data proposal would need separate community authorisation, legal and ethics review, and individual consent where applicable.",
+    futureRealDataBoundaryAcknowledged: true,
+    benefitPlan: {
+      communityBenefitSummary: "The work will return accessible findings and practical governance documentation to the participating community.",
+      returnOutputs: "A plain-language briefing and a reusable governance checklist will be returned to community members.",
+      capacityBuilding: "A workshop will explain the findings and provide practical skills for reviewing research proposals.",
+      communityOversight: "A community review group will have an opportunity to question the outputs and request corrections.",
+      commitments: [{
+        title: "Return the community findings brief",
+        description: "Prepare and share an accessible summary of the synthetic demonstration findings with community members.",
+        beneficiary: "Advocate Group members",
+        dueAt: "2027-03-30T12:00:00Z"
+      }]
+    }
+  };
+  assert.equal(researchProposalSchema.safeParse(proposal).success, true);
+  assert.equal(researchProposalSchema.safeParse({ ...proposal, dataScope: "real-health-records" }).success, false);
+  assert.equal(researchProposalSchema.safeParse({ ...proposal, futureRealDataBoundaryAcknowledged: false }).success, false);
+  assert.equal(researchProposalSchema.safeParse({
+    ...proposal,
+    dataCategories: ["patient-diagnosis-notes"]
+  }).success, false);
+  assert.equal(researchProposalSchema.safeParse({
+    ...proposal,
+    benefitPlan: { ...proposal.benefitPlan, commitments: [] }
+  }).success, false);
+});
+
+test("community research review requires a public summary, internal note and decision method", () => {
+  const { communityResearchReviewSchema } = require("../server/validation/schemas");
+  const review = {
+    outcome: "approved",
+    decisionMethod: "deliberation",
+    publicSummary: "The community review approved progression to the next independent review stage.",
+    internalNote: "The reviewers considered the proposal scope, benefits and documented safeguards before recording this decision."
+  };
+  assert.equal(communityResearchReviewSchema.safeParse(review).success, true);
+  assert.equal(communityResearchReviewSchema.safeParse({ ...review, internalNote: "OK" }).success, false);
+});
+
+test("ethics evidence must refer to an external body and a documented determination", () => {
+  const { ethicsEvidenceSchema } = require("../server/validation/schemas");
+  const evidence = {
+    status: "evidence-confirmed",
+    bodyName: "Independent Research Ethics Committee",
+    evidenceReference: "REC-2027-014",
+    determinationSummary: "The external committee issued an approval recorded under the reference supplied above, subject to its stated conditions."
+  };
+  assert.equal(ethicsEvidenceSchema.safeParse(evidence).success, true);
+  assert.equal(ethicsEvidenceSchema.safeParse({ ...evidence, evidenceReference: "" }).success, false);
+  assert.equal(ethicsEvidenceSchema.safeParse({ ...evidence, status: "approved" }).success, false);
+});
+
+test("data-use countersign and final access review require substantive acknowledgements", () => {
+  const {
+    dataUseAgreementCountersignSchema,
+    researchAccessReviewSchema,
+    grantStatusChangeSchema
+  } = require("../server/validation/schemas");
+  assert.equal(dataUseAgreementCountersignSchema.safeParse({
+    acknowledgement: "I checked the synthetic-only scope, reviewer separation and grant expiry conditions."
+  }).success, true);
+  assert.equal(dataUseAgreementCountersignSchema.safeParse({ acknowledgement: "Agreed" }).success, false);
+  assert.equal(researchAccessReviewSchema.safeParse({
+    outcome: "approved",
+    decisionNote: "The prior reviews and prototype agreement were checked and the bounded synthetic scope is suitable for this approval.",
+    publicSummary: "The community research proposal passed the independent review stages for a time-limited synthetic demonstration grant."
+  }).success, true);
+  assert.equal(grantStatusChangeSchema.safeParse({ reason: "A documented concern requires this grant to be suspended while an independent review is completed." }).success, true);
+});
+
+test("research usage reports reject real-data declarations and require an incident summary", () => {
+  const { researchUsageReportSchema } = require("../server/validation/schemas");
+  const report = {
+    periodStart: "2027-01-01T00:00:00Z",
+    periodEnd: "2027-01-31T00:00:00Z",
+    syntheticRecordsUsed: 120,
+    purposeComplianceConfirmed: true,
+    publicOutputSummary: "The team completed the planned synthetic evaluation and prepared the public summary for community review.",
+    benefitProgressSummary: "The briefing draft is ready and the capacity-building session has been scheduled with the community.",
+    incidentReported: false,
+    incidentSummary: "",
+    containsPersonalData: false
+  };
+  assert.equal(researchUsageReportSchema.safeParse(report).success, true);
+  assert.equal(researchUsageReportSchema.safeParse({ ...report, containsPersonalData: true }).success, false);
+  assert.equal(researchUsageReportSchema.safeParse({
+    ...report,
+    incidentReported: true,
+    incidentSummary: ""
+  }).success, false);
+  assert.equal(researchUsageReportSchema.safeParse({
+    ...report,
+    periodEnd: "2026-12-31T00:00:00Z"
+  }).success, false);
+});
+
+test("benefit commitment updates are limited to explicit progress states and notes", () => {
+  const { researchBenefitUpdateSchema } = require("../server/validation/schemas");
+  assert.equal(researchBenefitUpdateSchema.safeParse({
+    status: "in-progress",
+    note: "The community briefing is drafted and is being checked by the nominated group."
+  }).success, true);
+  assert.equal(researchBenefitUpdateSchema.safeParse({
+    status: "completed",
+    note: "Done"
+  }).success, false);
+});
+
+test("older community policies receive mandatory v0.9 research safeguards and safe limits", () => {
+  const { communityPolicyConfigurationSchema } = require("../server/validation/schemas");
+  const olderConfiguration = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member"],
+      eligibilityStatement: "Members must agree to the published participation rules of the community."
+    },
+    representation: {
+      allowedSelectionMethods: ["community-defined"],
+      selfNominationAllowed: true,
+      termRequired: false,
+      minimumTermMonths: null,
+      maximumTermMonths: null
+    },
+    decisionMaking: {
+      allowedMethods: ["consensus"],
+      processDescription: "The community records how decisions are discussed and how reasons are communicated."
+    },
+    conflicts: { declarationRequired: true, independentReviewRequired: true },
+    appeals: { enabled: true, windowDays: null },
+    operations: {
+      agendaRequired: true,
+      minutesRequired: true,
+      attendanceRecordRequired: true,
+      resolutionsRequireAgendaItem: true,
+      minimumMeetingNoticeHours: 24
+    }
+  };
+  const result = communityPolicyConfigurationSchema.safeParse(olderConfiguration);
+  assert.equal(result.success, true);
+  assert.equal(result.data.research.communityReviewRequired, true);
+  assert.equal(result.data.research.ethicsEvidenceRequired, true);
+  assert.equal(result.data.research.participantConsentRequiredForFutureRealData, true);
+  assert.equal(result.data.research.maximumGrantDays, 90);
+  assert.equal(result.data.research.usageReportIntervalDays, 30);
+});
+
+test("community policy cannot disable independent research and future participant safeguards", () => {
+  const { communityPolicyConfigurationSchema } = require("../server/validation/schemas");
+  const configuration = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member"],
+      eligibilityStatement: "Members must agree to the published participation rules of the community."
+    },
+    representation: {
+      allowedSelectionMethods: ["community-defined"],
+      selfNominationAllowed: true,
+      termRequired: false,
+      minimumTermMonths: null,
+      maximumTermMonths: null
+    },
+    decisionMaking: {
+      allowedMethods: ["consensus"],
+      processDescription: "The community records how decisions are discussed and how reasons are communicated."
+    },
+    conflicts: { declarationRequired: true, independentReviewRequired: true },
+    appeals: { enabled: true, windowDays: null },
+    operations: {
+      agendaRequired: true,
+      minutesRequired: true,
+      attendanceRecordRequired: true,
+      resolutionsRequireAgendaItem: true,
+      minimumMeetingNoticeHours: 24
+    },
+    research: {
+      communityReviewRequired: false,
+      ethicsEvidenceRequired: true,
+      benefitPlanRequired: true,
+      independentReviewRequired: true,
+      participantConsentRequiredForFutureRealData: true,
+      maximumGrantDays: 30,
+      usageReportIntervalDays: 14
+    }
+  };
+  assert.equal(communityPolicyConfigurationSchema.safeParse(configuration).success, false);
+  assert.equal(communityPolicyConfigurationSchema.safeParse({
+    ...configuration,
+    research: {
+      ...configuration.research,
+      communityReviewRequired: true,
+      maximumGrantDays: 100
+    }
+  }).success, false);
+});

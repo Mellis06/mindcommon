@@ -91,3 +91,21 @@ Measures should be agreed with affected communities and must not create pressure
 - [ ] Add database-backed integration tests and browser end-to-end tests for all moderator/member roles.
 - [ ] Co-design meeting notice, attendance, minutes publication, action ownership and reporting procedures with participating communities.
 - [ ] Complete independent accessibility, privacy, safeguarding, legal, ethics and security reviews before real-world use.
+
+
+## Stage 2e — Community research and data access governance (v0.9)
+
+- [x] Add structured community research proposals with purpose, methods, synthetic data categories and safeguards.
+- [x] Record independent community review against the proposal's policy version.
+- [x] Record external ethics-body determinations and evidence references separately from community review.
+- [x] Add requester acknowledgement and independent countersignature for prototype data-use conditions.
+- [x] Add a separate final access review and independent grant activation.
+- [x] Issue time-limited synthetic-demo grants with policy-controlled duration and usage reporting interval.
+- [x] Add expiry, revocation, suspension and automatic suspension when a grantee leaves the community.
+- [x] Add periodic usage reports and automatic suspension when an incident is reported.
+- [x] Add benefit-sharing commitments with beneficiaries, due dates and progress history.
+- [x] Add community research governance summaries and tests for key request constraints.
+- [ ] Add MongoDB-backed integration tests for the full review/activation/expiry lifecycle.
+- [ ] Add browser end-to-end tests covering applicant, community reviewer, ethics evidence recorder, countersigner, access reviewer and grantee roles.
+- [ ] Co-design research review procedures, benefit-sharing commitments, report intervals and appeals with participating communities.
+- [ ] Commission independent legal, ethics, privacy, safeguarding, accessibility and security review before any real-data pilot.

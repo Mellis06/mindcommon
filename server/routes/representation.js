@@ -4,6 +4,9 @@ const RepresentativeNomination = require("../models/RepresentativeNomination");
 const ConflictOfInterest = require("../models/ConflictOfInterest");
 const GovernanceDecision = require("../models/GovernanceDecision");
 const GovernanceAppeal = require("../models/GovernanceAppeal");
+const ResearchAccessGrant = require("../models/ResearchAccessGrant");
+const ResearchProposal = require("../models/ResearchProposal");
+const { recordAudit } = require("../services/audit");
 const { requireAuth, requirePasswordUpdated, requireRole } = require("../middleware/auth");
 const { validateBody } = require("../middleware/validate");
 const {
@@ -17,7 +20,6 @@ const {
   appealSchema,
   appealReviewSchema
 } = require("../validation/schemas");
-const { recordAudit } = require("../services/audit");
 const { recordGovernanceDecision } = require("../services/governanceDecisions");
 const {
   getActiveCommunityConfiguration,
@@ -179,15 +181,50 @@ router.post("/memberships/:id/leave", async (req, res, next) => {
       return res.status(404).json({ error: "MEMBERSHIP_NOT_FOUND", message: "An active or pending membership for your account was not found." });
     }
 
+    const now = new Date();
+    const affectedGrants = await ResearchAccessGrant.find({
+      granteeUserId: req.user._id,
+      communityKey: membership.communityKey,
+      status: "active"
+    }).select("_id proposalId");
+    for (const grant of affectedGrants) {
+      await ResearchAccessGrant.findOneAndUpdate(
+        { _id: grant._id, status: "active" },
+        {
+          $set: {
+            status: "suspended",
+            suspendedAt: now,
+            suspendedBy: req.user._id,
+            suspensionReason: "The grantee left the community. Independent review is required before any further activity."
+          }
+        }
+      );
+      await ResearchProposal.findOneAndUpdate(
+        { _id: grant.proposalId, status: "active" },
+        { $set: { status: "suspended" } }
+      );
+      await recordAudit({
+        actorId: req.user._id,
+        subjectId: req.user._id,
+        action: "research.grant_suspended_membership_left",
+        resourceType: "research_access_grant",
+        resourceId: grant._id.toString(),
+        details: { communityKey: membership.communityKey }
+      });
+    }
+
     await recordAudit({
       actorId: req.user._id,
       subjectId: req.user._id,
       action: "representation.membership_left",
       resourceType: "community_membership",
       resourceId: membership._id.toString(),
-      details: {}
+      details: { activeResearchGrantsSuspended: affectedGrants.length }
     });
-    res.json({ membership: { id: membership._id.toString(), status: membership.status } });
+    res.json({
+      membership: { id: membership._id.toString(), status: membership.status },
+      suspendedResearchGrants: affectedGrants.length
+    });
   } catch (error) {
     next(error);
   }

@@ -424,3 +424,78 @@ The community policy configuration adds an \`operations\` object:
 \`\`\`
 
 The minimum notice may be set from 0 to 720 hours or to \`null\` for no fixed minimum. Older v0.7 policy versions receive v0.8 operational defaults where these fields are absent. Governance meetings record a policy version, and resolutions use that meeting's policy version for decision-method and agenda-link checks.
+
+
+## Community research and data access governance API (v0.9)
+
+All routes below require authentication and completion of any mandatory password change. Review actions require the reviewer/admin role and active membership in the affected community. A sponsor cannot review their own proposal. The workflow requires distinct people for community review, external ethics evidence recording, agreement countersignature, final access review and grant activation.
+
+### Research proposals
+
+- \`GET /api/research/proposals[?communityKey=<key>]\` — active members see proposal records for their communities; reviewers see communities where they have active membership; admins can view all.
+- \`POST /api/research/proposals\` — active community member sponsors a proposal.
+- Scope is fixed to \`synthetic-demo\`; purposes are \`research | ai\`; access modes are \`aggregate-only | synthetic-records\`.
+- Data categories are limited to \`synthetic-governance-metadata | synthetic-consent-metadata | synthetic-operations-metadata\`.
+- Requests contain a public summary, research question, methodology, retention/deletion plan, security/minimisation plan, participant safeguards, a fixed future-real-data acknowledgement, and a benefit-sharing plan with at least one dated commitment.
+- Requested duration is subject to the community policy's maximum grant duration (up to 90 days).
+
+### Independent review stages
+
+- \`POST /api/research/proposals/:id/community-review\` — reviewer/admin with active membership; body \`{ outcome, decisionMethod, publicSummary, internalNote }\`. Outcome: \`approved | rejected\`. Decision method is checked against the proposal's recorded policy version.
+- \`POST /api/research/proposals/:id/ethics-evidence\` — a different reviewer/admin records an external body's determination; body \`{ status, bodyName, evidenceReference, determinationSummary }\`. Status: \`evidence-confirmed | not-required-confirmed | rejected\`. MINDCOMMON records the evidence reference; it does not act as an ethics committee or decide that a project is exempt.
+- \`POST /api/research/proposals/:id/agreement/accept\` — proposal sponsor acknowledges the standard prototype data-use conditions.
+- \`POST /api/research/proposals/:id/agreement/countersign\` — a different reviewer/admin records the second acknowledgement; body \`{ acknowledgement }\`. This is a prototype acknowledgement, not an electronic legal signature or substitute for a negotiated agreement.
+- \`POST /api/research/proposals/:id/access-review\` — a different reviewer/admin makes the final access decision; body \`{ outcome, decisionNote, publicSummary }\`. Outcome: \`approved | rejected\`.
+- \`POST /api/research/proposals/:id/activate\` — a further independent reviewer/admin activates a time-limited synthetic-demo grant after all earlier gates have passed.
+- \`POST /api/research/proposals/:id/withdraw\` — the proposal sponsor can withdraw the proposal. Any active or suspended grant attached to it is revoked.
+
+### Grants and lifecycle controls
+
+- \`GET /api/research/grants\` — community members see grant summaries for their communities; admins can view all.
+- \`POST /api/research/grants/:id/revoke\` — grantee or authorised moderator; body \`{ reason }\`.
+- \`POST /api/research/grants/:id/suspend\` — independent reviewer/admin with active community membership; body \`{ reason }\`.
+- Grants are automatically marked expired when their expiry time is reached and the grant list/report is read.
+- Leaving the sponsoring community automatically suspends the grantee's active grants. A suspended grant is not reactivated automatically.
+- Grant scope is fixed to \`synthetic-demo\`. There is no data query, download, export, token or underlying-record endpoint.
+
+### Usage reports and incident handling
+
+- \`GET /api/research/usage-reports\` — grantees see their own reports; reviewers/admins see reports for their communities.
+- \`POST /api/research/grants/:id/usage-reports\` — grantee only; body: \`{ periodStart, periodEnd, syntheticRecordsUsed, purposeComplianceConfirmed, publicOutputSummary, benefitProgressSummary, incidentReported, incidentSummary, containsPersonalData }\`.
+- The reporting period must fall within the grant period and cannot overlap an earlier report.
+- \`purposeComplianceConfirmed\` must be \`true\`; \`containsPersonalData\` must be \`false\`.
+- If \`incidentReported\` is true, a substantive incident summary is required and the grant is automatically suspended.
+- \`POST /api/research/usage-reports/:id/review\` — independent reviewer/admin with active membership; body \`{ status, reviewNote }\`. Status: \`accepted | follow-up-required\`.
+
+### Benefit-sharing commitments
+
+- \`GET /api/research/benefit-commitments\` — active members can see commitments for their communities; reviewers/admins can review them.
+- \`POST /api/research/benefit-commitments/:id/update\` — responsible grantee or authorised moderator; body \`{ status, note }\`. Status: \`planned | in-progress | completed | blocked\`.
+- Commitments are created from the approved proposal's benefit plan when the grant is activated.
+
+### Community research report
+
+- \`GET /api/research/report/:communityKey\` — active community member, or admin.
+- Returns aggregate proposal, grant, report and benefit-commitment counts, overdue-report/commitment counts, and a fixed \`realDataAccessEnabled: false\` indicator.
+- This is an operational summary, not legal, ethics, or community-legitimacy certification.
+
+## v0.9 research policy configuration
+
+The community policy gains:
+
+\`\`\`json
+{
+  "research": {
+    "communityReviewRequired": true,
+    "ethicsEvidenceRequired": true,
+    "benefitPlanRequired": true,
+    "independentReviewRequired": true,
+    "participantConsentRequiredForFutureRealData": true,
+    "maximumGrantDays": 90,
+    "usageReportIntervalDays": 30
+  }
+}
+\`\`\`
+
+The five safeguard flags are fixed to \`true\` and cannot be disabled. Communities may set the maximum grant duration from 1–90 days and usage-report interval from 7–90 days. Legacy policy records receive these defaults.
+

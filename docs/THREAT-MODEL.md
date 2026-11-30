@@ -37,3 +37,19 @@ The static demonstration has no identity verification, access control, server-si
 - Commission independent application and infrastructure security testing.
 - Verify backups, recovery, key management, access review, and retention/deletion procedures.
 - Test with synthetic data before considering any controlled pilot.
+
+
+## Research governance and grant-specific threats (v0.9)
+
+| Threat | Initial control | Remaining limitation |
+| --- | --- | --- |
+| Applicant approves own proposal | Separate roles and identity checks across review stages | Role labels do not prove institutional independence |
+| Community review bypassed | Community decision required before ethics evidence | Membership records do not verify representative mandate |
+| Fake or unsupported ethics approval | External body, reference and determination summary required; separate recorder | Evidence reference is not independently verified |
+| Grant used beyond purpose or expiry | Purpose-bound synthetic grant, expiry, audit and periodic reports | No real data-release enforcement is implemented |
+| Reviewer conflict of interest | Multiple distinct accounts required for decision stages | No formal conflict investigation in this module |
+| Incident narrative exposes private information | Grantee/admin-only report visibility and warnings | No automated sensitive-content detection |
+| Member leaves while grant is active | Leaving member automatically suspends active grants | Manual database changes may bypass application lifecycle handling |
+| Benefit-sharing commitments are abandoned | Due dates, status and progress history | No external enforcement of promised benefits |
+
+The v0.9 grant is a governance record only. There is no route to access or export participant data. Before any future real-data deployment, the project requires an independent threat assessment, privacy and legal review, ethics and safeguarding review, data protection impact assessment where applicable, infrastructure and application security testing, and written host/community approval.
