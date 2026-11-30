@@ -691,7 +691,7 @@
 
     const proposalForm = activeMemberships.length
       ? '<section class="panel"><form id="community-policy-form" class="form-grid">' +
-        '<div class="span-2"><label for="policy-community">Community</label><select id="policy-community" name="communityKey" required>' + memberOptions + '</select></div>' +
+        '<div class="span-2"><label for="policy-community">Community</label><select id="policy-community" name="communityKey" data-policy-community required>' + memberOptions + '</select></div>' +
         '<div class="span-2"><h3>Membership rules</h3><p class="field-hint">Choose who may request membership and whether approval is required.</p></div>' +
         '<div class="span-2"><label class="policy-check"><input type="checkbox" name="approvalRequired"' + (initial.membership.approvalRequired ? " checked" : "") + '> Require administrator approval before membership becomes active</label></div>' +
         '<div class="span-2"><label>Allowed participation types</label>' + checkboxSet("allowedParticipationTypes", participationOptions, initial.membership.allowedParticipationTypes) + '</div>' +
