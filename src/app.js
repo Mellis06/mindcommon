@@ -547,6 +547,20 @@
 
     const memberWarnings = '<div class="governance-disclaimer"><strong>Membership and representation are not automatically verified by this software.</strong><p>Community names and participation types are self-declared. An active membership is an application record, not proof of identity or lived experience. A recorded appointment does not establish community-wide legitimacy. Each community must define its own fair selection and accountability process.</p></div>';
 
+    const publishedCommunityRules = state.communityPolicies
+      .filter(policy => policy.activeVersion > 0 && policy.activeConfiguration)
+      .map(policy => {
+        const configuration = policy.activeConfiguration;
+        return '<article class="published-policy-summary"><div class="record-head"><div><h3>' +
+          escapeHtml(policy.communityName) + '</h3><small>Published community policy · Version ' +
+          Number(policy.activeVersion) + '</small></div>' + statusPill("active") + '</div>' +
+          '<p><strong>Membership:</strong> ' + (configuration.membership.approvalRequired
+            ? "Administrator approval required"
+            : "Open under the published criteria") + '</p>' +
+          '<p><strong>Eligibility:</strong> ' + escapeHtml(configuration.membership.eligibilityStatement) + '</p>' +
+          '<p><strong>Participation types:</strong> ' + escapeHtml(configuration.membership.allowedParticipationTypes.join(", ")) + '</p></article>';
+      }).join("");
+
     const membershipForm = '<section class="panel"><form id="membership-form" class="form-grid">' +
       '<div><label for="community-name">Community or group name</label><input id="community-name" name="communityName" list="community-policy-list" minlength="3" maxlength="120" required placeholder="Name used by your community"><datalist id="community-policy-list">' +
       state.communityPolicies.map(policy => '<option value="' + escapeHtml(policy.communityName) + '"></option>').join("") + '</datalist></div>' +
@@ -556,6 +570,8 @@
       '</form></section>';
 
     return memberWarnings +
+      '<div class="section-head"><div><h2>Published community membership rules</h2><p>Review active policy criteria before submitting a membership request.</p></div></div>' +
+      (publishedCommunityRules || '<div class="panel empty-panel">No published community membership policies are available yet.</div>') +
       '<div class="section-head"><div><h2>Community membership</h2><p>Request membership in a community group and track its review status.</p></div><button type="button" class="btn secondary" data-action="refresh-representation">Refresh records</button></div>' +
       membershipForm +
       '<div class="section-head"><div><h2>Membership records</h2><p>' + state.memberships.length + ' membership record(s) visible to your account.</p></div></div>' +
