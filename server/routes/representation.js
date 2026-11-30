@@ -11,6 +11,7 @@ const {
   membershipReviewSchema,
   nominationSchema,
   nominationDecisionSchema,
+  nominationEndSchema,
   conflictDeclarationSchema,
   conflictReviewSchema,
   appealSchema,
@@ -225,7 +226,7 @@ router.get("/nominations", async (req, res, next) => {
       const memberships = await CommunityMembership.find({ userId: req.user._id, status: "active" }).select("communityKey").lean();
       const keys = memberships.map((item) => item.communityKey);
       filter = keys.length
-        ? { $or: [{ userId: req.user._id }, { communityKey: { $in: keys }, status: { $in: ["submitted", "appointed"] } }] }
+        ? { $or: [{ userId: req.user._id }, { communityKey: { $in: keys }, status: { $in: ["submitted", "appointed", "not-appointed", "withdrawn", "resigned", "term-ended"] } }] }
         : { userId: req.user._id };
     }
 
@@ -407,6 +408,62 @@ router.post("/nominations/:id/decision", requireRole("reviewer", "admin"), valid
         termEnd: updated.termEnd || null
       }
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/nominations/:id/end-term", validateBody(nominationEndSchema), async (req, res, next) => {
+  try {
+    if (!validId(req.params.id)) return res.status(400).json({ error: "INVALID_ID", message: "The nomination ID is invalid." });
+    const nomination = await RepresentativeNomination.findById(req.params.id);
+    if (!nomination || nomination.status !== "appointed") {
+      return res.status(409).json({ error: "APPOINTMENT_NOT_ACTIVE", message: "Only an active appointment can be resigned from or ended." });
+    }
+
+    const isNominee = nomination.userId.toString() === req.user._id.toString();
+    if (!isNominee && !isModerator(req.user)) {
+      return res.status(403).json({ error: "FORBIDDEN", message: "Only the appointed representative or an authorised moderator can end this appointment." });
+    }
+
+    const status = isNominee ? "resigned" : "term-ended";
+    const updated = await RepresentativeNomination.findOneAndUpdate(
+      { _id: nomination._id, status: "appointed" },
+      {
+        $set: {
+          status,
+          decisionNote: req.validatedBody.note,
+          decisionPublicSummary: req.validatedBody.publicSummary,
+          decidedBy: req.user._id,
+          decidedAt: new Date()
+        }
+      },
+      { new: true, runValidators: true }
+    );
+    if (!updated) return res.status(409).json({ error: "APPOINTMENT_CHANGED", message: "This appointment was already ended." });
+
+    await recordGovernanceDecision({
+      decisionType: "representative",
+      subjectType: "representative-nomination",
+      subjectId: updated._id,
+      communityName: updated.communityName,
+      title: "Representative appointment ended",
+      publicSummary: req.validatedBody.publicSummary,
+      outcome: status,
+      affectedUserId: updated.userId,
+      decidedBy: req.user._id,
+      appealOpen: !isNominee
+    });
+    await recordAudit({
+      actorId: req.user._id,
+      subjectId: updated.userId,
+      action: isNominee ? "representation.appointment_resigned" : "representation.appointment_ended",
+      resourceType: "representative_nomination",
+      resourceId: updated._id.toString(),
+      details: { status }
+    });
+
+    res.json({ nomination: { id: updated._id.toString(), status: updated.status } });
   } catch (error) {
     next(error);
   }
