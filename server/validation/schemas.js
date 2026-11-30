@@ -222,6 +222,87 @@ const communityPolicyRejectionSchema = z.object({
   decisionMethod: z.enum(decisionMethods).optional()
 }).strict();
 
+
+const operationsAgendaItemSchema = z.object({
+  title: z.string().trim().min(5).max(140),
+  description: z.string().trim().max(600).default("")
+}).strict();
+
+const isoDateTimeSchema = z.string().datetime({ offset: true });
+
+function validateMeetingDates(value, context) {
+  if (new Date(value.endsAt).getTime() <= new Date(value.startsAt).getTime()) {
+    context.addIssue({
+      code: "custom",
+      path: ["endsAt"],
+      message: "The meeting end time must be after the start time."
+    });
+  }
+}
+
+const createMeetingSchema = z.object({
+  communityName: z.string().trim().min(3).max(120),
+  title: z.string().trim().min(8).max(160),
+  purpose: z.string().trim().min(30).max(1200),
+  startsAt: isoDateTimeSchema,
+  endsAt: isoDateTimeSchema,
+  format: z.enum(["in-person", "online", "hybrid"]),
+  venueDetails: z.string().trim().max(300).default(""),
+  agendaItems: z.array(operationsAgendaItemSchema).max(20).default([])
+}).strict().superRefine(validateMeetingDates);
+
+const scheduleMeetingSchema = z.object({
+  startsAt: isoDateTimeSchema,
+  endsAt: isoDateTimeSchema,
+  format: z.enum(["in-person", "online", "hybrid"]),
+  venueDetails: z.string().trim().max(300).default(""),
+  agendaItems: z.array(operationsAgendaItemSchema).max(20).optional()
+}).strict().superRefine(validateMeetingDates);
+
+const cancelMeetingSchema = z.object({
+  note: z.string().trim().min(20).max(800)
+}).strict();
+
+const attendanceBatchSchema = z.object({
+  records: z.array(z.object({
+    userId: z.string().regex(/^[a-f\d]{24}$/i),
+    status: z.enum(["present", "apology", "absent", "observer"])
+  }).strict()).min(1).max(250)
+}).strict().superRefine((value, context) => {
+  const ids = value.records.map((record) => record.userId.toLowerCase());
+  if (new Set(ids).size !== ids.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["records"],
+      message: "Each community member can appear only once in an attendance register."
+    });
+  }
+});
+
+const meetingMinutesSchema = z.object({
+  minutesSummary: z.string().trim().max(5000).default("")
+}).strict();
+
+const resolutionCreateSchema = z.object({
+  agendaItemTitle: z.string().trim().max(140).default(""),
+  title: z.string().trim().min(8).max(160),
+  publicSummary: z.string().trim().min(30).max(1800),
+  decisionMethod: z.enum(decisionMethods),
+  outcome: z.enum(["adopted", "deferred", "not-adopted", "referred"])
+}).strict();
+
+const actionItemCreateSchema = z.object({
+  ownerUserId: z.string().regex(/^[a-f\d]{24}$/i),
+  title: z.string().trim().min(8).max(160),
+  description: z.string().trim().min(20).max(1200),
+  dueAt: isoDateTimeSchema
+}).strict();
+
+const actionItemUpdateSchema = z.object({
+  status: z.enum(["open", "in-progress", "blocked", "completed", "cancelled"]),
+  note: z.string().trim().min(20).max(800)
+}).strict();
+
 module.exports = {
   purposes,
   registerSchema,
@@ -248,5 +329,13 @@ module.exports = {
   communityPolicyRejectionSchema,
   decisionMethods,
   selectionMethods,
-  participationTypes
+  participationTypes,
+  createMeetingSchema,
+  scheduleMeetingSchema,
+  cancelMeetingSchema,
+  attendanceBatchSchema,
+  meetingMinutesSchema,
+  resolutionCreateSchema,
+  actionItemCreateSchema,
+  actionItemUpdateSchema
 };
