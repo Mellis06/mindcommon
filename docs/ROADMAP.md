@@ -63,3 +63,16 @@ No field pilot is authorised by this roadmap. Proceed only after written host an
 - Number and severity of unresolved security/privacy issues.
 
 Measures should be agreed with affected communities and must not create pressure to disclose sensitive information.
+
+
+## Stage 2c — Configurable community governance policies
+
+- [x] Add per-community policy proposals and active policy versions.
+- [x] Require a different authorised reviewer to activate or reject a proposal.
+- [x] Preserve activated, rejected, and withdrawn proposal history.
+- [x] Enforce membership participation types and approval mode.
+- [x] Enforce representative nomination methods and term requirements/limits.
+- [x] Enforce configured decision methods and new-decision appeal settings.
+- [x] Record the active policy version on formal governance decisions.
+- [ ] Co-design policy defaults, membership criteria, decision methods, appeal rules, and adoption evidence with each participating community.
+- [ ] Add independent accessibility, privacy, safeguarding, legal, ethics, and security review before any real-world use.
