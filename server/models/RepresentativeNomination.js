@@ -13,7 +13,7 @@ const representativeNominationSchema = new mongoose.Schema({
     required: true
   },
   selectionDescription: { type: String, required: true, trim: true, minlength: 20, maxlength: 600 },
-  status: { type: String, enum: ["submitted", "appointed", "not-appointed", "withdrawn"], default: "submitted", required: true, index: true },
+  status: { type: String, enum: ["submitted", "appointed", "not-appointed", "withdrawn", "resigned", "term-ended"], default: "submitted", required: true, index: true },
   termStart: { type: Date },
   termEnd: { type: Date },
   decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
