@@ -1348,6 +1348,299 @@
     }
   }
 
+  function viewResearch() {
+    const moderator = ["reviewer", "admin"].includes(state.user.role);
+    const communityMap = new Map();
+    if (moderator) {
+      state.communityPolicies.forEach(policy => communityMap.set(policy.communityKey, {
+        communityKey: policy.communityKey,
+        communityName: policy.communityName
+      }));
+    }
+    state.memberships.filter(item => item.status === "active").forEach(membership => {
+      communityMap.set(membership.communityKey, {
+        communityKey: membership.communityKey,
+        communityName: membership.communityName
+      });
+    });
+    const communities = Array.from(communityMap.values()).sort((a, b) => a.communityName.localeCompare(b.communityName));
+    const selectedKey = communities.some(item => item.communityKey === state.researchCommunityKey)
+      ? state.researchCommunityKey
+      : (communities[0] ? communities[0].communityKey : "");
+    const selectedCommunity = communities.find(item => item.communityKey === selectedKey);
+    const policy = state.communityPolicies.find(item => item.communityKey === selectedKey);
+    const configuration = policy?.activeConfiguration || {};
+    const researchPolicy = {
+      communityReviewRequired: true,
+      benefitSharingRequired: true,
+      ethicsReferenceRequired: true,
+      maximumAccessDurationDays: 90,
+      minimumProtocolReviewDays: 0,
+      ...(configuration.research || {})
+    };
+    const decisionMethods = configuration.decisionMaking?.allowedMethods ||
+      ["deliberation", "consensus", "election", "appointment", "other"];
+    const decisionLabels = {
+      deliberation: "Deliberation",
+      consensus: "Consensus",
+      election: "Election",
+      appointment: "Appointment",
+      other: "Other"
+    };
+    const categories = [
+      ["synthetic-demographic", "Synthetic demographic fields"],
+      ["synthetic-programme-activity", "Synthetic programme activity"],
+      ["synthetic-consent-metadata", "Synthetic consent metadata"],
+      ["synthetic-governance-metadata", "Synthetic governance metadata"]
+    ];
+    const categoryLabels = Object.fromEntries(categories);
+    const benefitLabels = {
+      "community-report": "Community report",
+      "capacity-building": "Capacity-building",
+      training: "Training",
+      "open-resource": "Open resource",
+      "community-feedback": "Community feedback",
+      funding: "Funding",
+      other: "Other"
+    };
+    const protocols = state.researchProtocols.filter(item => item.communityKey === selectedKey);
+    const requests = state.researchAccessRequests.filter(item => item.communityKey === selectedKey);
+    const usage = state.researchUsage.filter(item => item.communityName === (selectedCommunity?.communityName || ""));
+    const report = state.researchCommunityReport && state.researchCommunityReport.communityKey === selectedKey
+      ? state.researchCommunityReport
+      : null;
+    const activeMember = Boolean(state.memberships.some(item =>
+      item.communityKey === selectedKey && item.status === "active"
+    ));
+    const memberOptions = '<label for="research-community">Community</label><select id="research-community" data-research-community>' +
+      communities.map(item => '<option value="' + escapeHtml(item.communityKey) + '"' +
+        (item.communityKey === selectedKey ? " selected" : "") + '>' + escapeHtml(item.communityName) + '</option>').join("") +
+      '</select>';
+
+    const newProtocolForm = activeMember
+      ? '<section class="panel"><div class="section-head"><div><h2>Submit a research protocol</h2><p>Propose a bounded research or AI evaluation activity for community review.</p></div></div>' +
+        '<form id="research-protocol-form" class="form-grid">' +
+        '<div class="span-2"><label>Community</label><input value="' + escapeHtml(selectedCommunity?.communityName || selectedKey) + '" disabled></div>' +
+        '<div><label for="research-organisation">Researcher organisation</label><input id="research-organisation" name="organisation" minlength="2" maxlength="160" required placeholder="Organisation or independent researcher"></div>' +
+        '<div><label for="research-purpose">Purpose</label><select id="research-purpose" name="purpose"><option value="research">Research</option><option value="ai">AI research or evaluation</option></select></div>' +
+        '<div class="span-2"><label for="research-title">Protocol title</label><input id="research-title" name="title" minlength="10" maxlength="180" required placeholder="A clear title for the proposed study"></div>' +
+        '<div class="span-2"><label for="research-public-summary">Public summary</label><textarea id="research-public-summary" name="publicSummary" rows="3" minlength="40" maxlength="1600" required placeholder="Explain the question, who may benefit, and what the community is being asked to consider."></textarea></div>' +
+        '<div class="span-2"><label for="research-questions">Research questions</label><textarea id="research-questions" name="researchQuestions" rows="3" minlength="30" maxlength="1600" required placeholder="State the questions this project proposes to investigate."></textarea></div>' +
+        '<div class="span-2"><label for="research-methods">Methods and safeguards</label><textarea id="research-methods" name="methodsSummary" rows="3" minlength="40" maxlength="1800" required placeholder="Describe the proposed approach, safeguards, roles, and how the work will remain within the declared scope."></textarea></div>' +
+        '<div class="span-2"><label>Permitted data categories in this prototype</label><p class="field-hint">Only synthetic/demo categories are available. No clinical notes, real participant records, or direct identifiers can be requested.</p>' +
+        '<div class="research-category-grid">' + categories.map(([value, label]) =>
+          '<label class="policy-check"><input type="checkbox" name="dataCategories" value="' + value + '"> <span>' + escapeHtml(label) + '</span></label>'
+        ).join("") + '</div></div>' +
+        '<div><label for="research-retention">Maximum retention (days)</label><input id="research-retention" type="number" name="retentionDays" min="1" max="365" value="90" required></div>' +
+        '<div><label for="research-ethics">External ethics position (as reported)</label><select id="research-ethics" name="ethicsPosition"><option value="pending">Pending</option><option value="not-assessed">Not assessed</option><option value="approval-reported">Approval reported by applicant</option><option value="not-required-reported">Not required, as reported by applicant</option></select></div>' +
+        '<div class="span-2"><label for="research-ethics-reference">External ethics reference (if approval is reported)</label><input id="research-ethics-reference" name="ethicsReference" maxlength="300" placeholder="Reference supplied by the applicant; not independently verified"></div>' +
+        '<div class="span-2"><label for="research-output-plan">Outputs and publication plan</label><textarea id="research-output-plan" name="outputPlan" rows="3" minlength="30" maxlength="1200" required placeholder="Explain what will be published, how small groups will be protected from identification, and how findings will be returned to the community."></textarea></div>' +
+        '<div class="span-2"><h3>Community benefit-sharing commitment</h3><p class="field-hint">' +
+          (researchPolicy.benefitSharingRequired ? "The active community policy requires at least one commitment." : "The active policy makes benefit commitments optional, but clear commitments are encouraged.") +
+        '</p></div>' +
+        '<div><label for="research-benefit-category">Benefit type</label><select id="research-benefit-category" name="benefitCategory">' +
+          Object.entries(benefitLabels).map(([value, label]) => '<option value="' + value + '">' + escapeHtml(label) + '</option>').join("") + '</select></div>' +
+        '<div><label for="research-benefit-due">Commitment due date</label><input id="research-benefit-due" name="benefitDueAt" type="datetime-local"></div>' +
+        '<div class="span-2"><label for="research-benefit-description">What will be returned to the community?</label><textarea id="research-benefit-description" name="benefitDescription" rows="3" minlength="20" maxlength="800" placeholder="Describe a concrete output, training, feedback session, resource or other benefit."></textarea></div>' +
+        '<div class="span-2"><div class="governance-disclaimer"><strong>Important distinction</strong><p>Any ethics position entered here is an applicant declaration, not a verification by MINDCOMMON. A protocol approval applies only to the synthetic-demo scope and does not approve a real-world study or release records.</p></div></div>' +
+        '<div class="span-2 form-footer"><p class="field-hint">Submitting publishes the proposal to active community members for feedback. An independent, active community reviewer must decide it.</p><button class="btn" type="submit">Submit protocol for community review</button></div>' +
+        '</form></section>'
+      : '<div class="panel empty-panel">An active membership in this community is required to submit or participate in protocol-specific research workflows.</div>';
+
+    const protocolCards = protocols.map(protocol => {
+      const feedback = state.researchFeedbackDetails[protocol.id];
+      const counts = feedback?.counts || protocol.feedbackCounts || { support: 0, concern: 0, question: 0, suggestion: 0 };
+      const feedbackTotal = feedback?.total ?? protocol.feedbackTotal ?? Object.values(counts).reduce((sum, value) => sum + Number(value), 0);
+      const latestConsent = protocol.myConsent;
+      const consentGranted = latestConsent && latestConsent.status === "granted";
+      const canReview = moderator && activeMember && protocol.status === "pending" && !protocol.isOwner;
+      const canFeedback = activeMember && protocol.status === "pending" && !protocol.isOwner;
+      const policyForProtocol = state.communityPolicies.find(item => item.communityKey === protocol.communityKey);
+      const reviewMethods = policyForProtocol?.activeConfiguration?.decisionMaking?.allowedMethods || decisionMethods;
+      const reviewForm = canReview
+        ? '<form class="research-review-form" data-research-protocol-review="' + escapeHtml(protocol.id) + '">' +
+          '<strong>Independent community protocol review</strong>' +
+          '<label>Decision</label><select name="status"><option value="approved">Approve for synthetic-demo scope</option><option value="rejected">Reject</option></select>' +
+          '<label>Decision method</label><select name="decisionMethod">' + reviewMethods.map(method =>
+            '<option value="' + escapeHtml(method) + '">' + escapeHtml(decisionLabels[method] || method) + '</option>'
+          ).join("") + '</select>' +
+          '<label>Internal reviewer note</label><textarea name="reviewNote" rows="2" minlength="20" maxlength="1000" required placeholder="Record the review rationale, safeguards and any conditions."></textarea>' +
+          '<label>Public decision summary</label><textarea name="publicReviewSummary" rows="2" minlength="30" maxlength="1000" required placeholder="Explain the decision in language suitable for the community."></textarea>' +
+          '<button class="btn" type="submit">Record protocol decision</button></form>'
+        : (moderator && protocol.status === "pending" && !activeMember
+          ? '<p class="field-hint">Protocol review requires active membership in the affected community and a reviewer/admin role.</p>'
+          : "");
+      const feedbackPanel = canFeedback
+        ? (feedback
+          ? '<div class="research-feedback-summary"><strong>Community feedback</strong><p>' +
+            Number(counts.support) + ' support · ' + Number(counts.concern) + ' concerns · ' +
+            Number(counts.question) + ' questions · ' + Number(counts.suggestion) + ' suggestions · ' +
+            Number(feedbackTotal) + ' responses</p>' +
+            (feedback.myFeedback ? '<p class="field-hint">Your current response: ' + escapeHtml(feedback.myFeedback.stance) + ' · ' + escapeHtml(formatDate(feedback.myFeedback.updatedAt)) + '</p>' : '') +
+            '<form class="research-inline-form" data-research-feedback="' + escapeHtml(protocol.id) + '">' +
+            '<label>Your perspective</label><select name="stance"><option value="support">Support</option><option value="concern">Concern</option><option value="question">Question</option><option value="suggestion">Suggestion</option></select>' +
+            '<label>Comment</label><textarea name="comment" rows="2" minlength="10" maxlength="800" required placeholder="Share a question, concern or suggestion. Do not include personal or health information."></textarea>' +
+            '<button class="btn secondary" type="submit">Submit or update feedback</button></form></div>'
+          : '<button class="btn secondary" type="button" data-load-research-feedback="' + escapeHtml(protocol.id) + '">View and submit community feedback (' + Number(feedbackTotal) + ')</button>')
+        : "";
+      const consentPanel = activeMember && protocol.status === "approved"
+        ? (consentGranted
+          ? '<div class="research-consent-panel"><div class="record-note"><strong>Your current choice:</strong> ' + statusPill("granted") +
+            '<p>Consented categories: ' + escapeHtml((latestConsent.dataCategories || []).map(category => categoryLabels[category] || category).join(", ")) + '</p></div>' +
+            '<button type="button" class="btn danger" data-withdraw-research-consent="' + escapeHtml(protocol.id) + '">Withdraw this protocol consent</button>' +
+            '<p class="field-hint">Withdrawal is recorded as a new event. Future usage checks will no longer count this consent.</p></div>'
+          : '<form class="research-inline-form research-consent-panel" data-research-consent="' + escapeHtml(protocol.id) + '">' +
+            '<strong>Choose whether to participate in this synthetic research demonstration</strong>' +
+            '<p class="field-hint">Read the protocol summary, questions, methods and output plan above. Consent is optional and specific to the listed categories and this protocol version.</p>' +
+            '<div class="research-category-grid">' + protocol.dataCategories.map(category =>
+              '<label class="policy-check"><input type="checkbox" name="consentCategories" value="' + escapeHtml(category) + '"> <span>' + escapeHtml(categoryLabels[category] || category) + '</span></label>'
+            ).join("") + '</div>' +
+            '<label>Notice version</label><input name="noticeVersion" value="mindcommon-research-consent-v0.9" maxlength="40" required>' +
+            '<label class="policy-check"><input type="checkbox" name="affirmativeChoice" required> I choose to grant the selected protocol-specific synthetic-demo consent</label>' +
+            '<button class="btn" type="submit">Record my consent choice</button></form>')
+        : (protocol.status === "approved" ? '<p class="field-hint">Active community membership is required to record protocol-specific consent in this prototype.</p>' : "");
+      const accessForm = protocol.isOwner && protocol.status === "approved"
+        ? '<form class="research-inline-form" data-research-access="' + escapeHtml(protocol.id) + '">' +
+          '<strong>Request a time-limited synthetic-demo authorisation</strong>' +
+          '<p class="field-hint">Current consent is rechecked at submission, review and each usage declaration. Approval does not create a data download or record retrieval endpoint.</p>' +
+          '<label>Requested synthetic categories</label><div class="research-category-grid">' +
+          protocol.dataCategories.map(category => '<label class="policy-check"><input type="checkbox" name="requestedCategories" value="' + escapeHtml(category) + '" checked> <span>' + escapeHtml(categoryLabels[category] || category) + '</span></label>').join("") +
+          '</div><label>Requested duration (days)</label><input type="number" name="requestedDurationDays" min="1" max="' + Math.min(protocol.retentionDays, researchPolicy.maximumAccessDurationDays) + '" value="' + Math.min(protocol.retentionDays, researchPolicy.maximumAccessDurationDays) + '" required>' +
+          '<label>Internal rationale</label><textarea name="rationale" rows="2" minlength="30" maxlength="1200" required placeholder="Explain why this bounded synthetic scope is needed."></textarea>' +
+          '<label>Public summary</label><textarea name="publicSummary" rows="2" minlength="30" maxlength="1000" required placeholder="Explain the proposed use in community-facing language."></textarea>' +
+          '<button class="btn" type="submit">Submit access request</button></form>'
+        : "";
+      const benefits = (protocol.benefitCommitments || []).map(commitment =>
+        '<article class="research-benefit"><div class="record-head"><div><strong>' + escapeHtml(benefitLabels[commitment.category] || commitment.category) + '</strong><small>Due ' + escapeHtml(formatDate(commitment.dueAt)) + '</small></div>' + statusPill(commitment.status) + '</div>' +
+        '<p>' + escapeHtml(commitment.description) + '</p>' +
+        (commitment.publicUpdate ? '<p class="field-hint">' + escapeHtml(commitment.publicUpdate) + '</p>' : '') +
+        (protocol.isOwner ? '<form class="research-inline-form" data-research-benefit="' + escapeHtml(protocol.id) + '" data-commitment-id="' + escapeHtml(commitment.id) + '">' +
+          '<label>Report progress</label><select name="status">' + ['planned','in-progress','blocked','reported-delivered'].map(value =>
+            '<option value="' + value + '"' + (value === commitment.status ? ' selected' : '') + '>' + value.replaceAll("-", " ") + '</option>'
+          ).join("") + '</select><textarea name="note" rows="2" minlength="20" maxlength="800" required placeholder="Describe the progress or explain why the commitment is blocked."></textarea>' +
+          '<button class="btn secondary" type="submit">Update commitment</button></form>' : '') +
+        '</article>'
+      ).join("");
+      const closeForm = protocol.status === "approved" && (protocol.isOwner || moderator)
+        ? '<form class="research-inline-form" data-research-protocol-status="' + escapeHtml(protocol.id) + '" data-next-status="' + (moderator ? "suspended" : "closed") + '">' +
+          '<label>' + (moderator ? "Reason for suspension" : "Reason for closing the protocol") + '</label><textarea name="note" rows="2" minlength="20" maxlength="800" required></textarea>' +
+          '<button class="btn danger" type="submit">' + (moderator ? "Suspend protocol" : "Close protocol") + '</button></form>'
+        : "";
+
+      const ethicsText = {
+        "approval-reported": "External ethics approval reported by applicant",
+        "not-required-reported": "Ethics review not required, as reported by applicant",
+        pending: "External ethics position pending",
+        "not-assessed": "External ethics position not assessed"
+      }[protocol.ethicsPosition] || protocol.ethicsPosition;
+      return '<article class="research-protocol-card"><div class="record-head"><div><span class="eyebrow">' +
+        escapeHtml(protocol.communityName) + ' · Protocol v' + Number(protocol.protocolVersion) + ' · Policy v' + Number(protocol.policyVersion) +
+        '</span><h3>' + escapeHtml(protocol.title) + '</h3><small>' + escapeHtml(protocol.organisation) + ' · Submitted ' + escapeHtml(formatDate(protocol.submittedAt)) + '</small></div>' +
+        statusPill(protocol.status) + '</div>' +
+        '<p class="record-description">' + escapeHtml(protocol.publicSummary) + '</p>' +
+        '<div class="research-protocol-details"><div><strong>Purpose</strong><span>' + (protocol.purpose === "ai" ? "AI research or evaluation" : "Research") + '</span></div>' +
+        '<div><strong>Scope</strong><span>Synthetic demonstration only</span></div>' +
+        '<div><strong>Data categories</strong><span>' + escapeHtml(protocol.dataCategories.map(category => categoryLabels[category] || category).join(", ")) + '</span></div>' +
+        '<div><strong>Retention limit</strong><span>' + Number(protocol.retentionDays) + ' days</span></div>' +
+        '<div><strong>Ethics position</strong><span>' + escapeHtml(ethicsText) + '</span></div></div>' +
+        '<details class="research-details"><summary>Research questions, methods and outputs</summary>' +
+        '<h4>Research questions</h4><p>' + escapeHtml(protocol.researchQuestions) + '</p>' +
+        '<h4>Methods and safeguards</h4><p>' + escapeHtml(protocol.methodsSummary) + '</p>' +
+        '<h4>Outputs and publication plan</h4><p>' + escapeHtml(protocol.outputPlan) + '</p>' +
+        (protocol.ethicsReference ? '<h4>Applicant-supplied ethics reference</h4><p>' + escapeHtml(protocol.ethicsReference) + '</p>' : '') +
+        '</details>' +
+        (protocol.publicReviewSummary ? '<div class="record-note"><strong>Community review outcome</strong><p>' + escapeHtml(protocol.publicReviewSummary) + '</p></div>' : '') +
+        '<div class="research-feedback-summary"><strong>Community perspectives</strong><p>' +
+        Number(counts.support) + ' support · ' + Number(counts.concern) + ' concerns · ' + Number(counts.question) + ' questions · ' + Number(counts.suggestion) + ' suggestions · ' + Number(feedbackTotal) + ' responses</p>' +
+        feedbackPanel + '</div>' +
+        (consentPanel ? consentPanel : '') +
+        (benefits ? '<div class="research-benefits"><strong>Community benefit-sharing commitments</strong>' + benefits + '</div>' : '') +
+        reviewForm + accessForm + closeForm +
+        '<p class="field-hint">Ethics status is self-reported by the applicant and not independently verified by MINDCOMMON. Protocol approval is not ethics approval, clinical approval or authorisation to use real health data.</p>' +
+        '</article>';
+    }).join("");
+
+    const requestCards = requests.map(request => {
+      const expired = request.status === "approved" && request.expiresAt && new Date(request.expiresAt).getTime() <= Date.now();
+      const visibleStatus = expired ? "expired" : request.status;
+      const canReview = moderator && activeMember && request.status === "pending" && !request.isMine;
+      const policyForRequest = state.communityPolicies.find(item => item.communityKey === request.communityKey);
+      const reviewMethods = policyForRequest?.activeConfiguration?.decisionMaking?.allowedMethods || decisionMethods;
+      const reviewForm = canReview
+        ? '<form class="research-review-form" data-research-access-review="' + escapeHtml(request.id) + '">' +
+          '<strong>Independent access review</strong><label>Decision</label><select name="status"><option value="approved">Approve time-limited synthetic-demo authorisation</option><option value="rejected">Reject</option></select>' +
+          '<label>Decision method</label><select name="decisionMethod">' + reviewMethods.map(method =>
+            '<option value="' + escapeHtml(method) + '">' + escapeHtml(decisionLabels[method] || method) + '</option>'
+          ).join("") + '</select>' +
+          '<label>Internal reviewer note</label><textarea name="reviewNote" rows="2" minlength="20" maxlength="1000" required></textarea>' +
+          '<label>Public decision summary</label><textarea name="publicReviewSummary" rows="2" minlength="30" maxlength="1000" required></textarea>' +
+          '<button class="btn" type="submit">Record access decision</button></form>'
+        : "";
+      const canRevoke = (request.isMine || moderator) && ["pending", "approved"].includes(request.status);
+      const usageForm = request.isMine && request.status === "approved" && !expired
+        ? '<form class="research-inline-form" data-research-usage="' + escapeHtml(request.id) + '">' +
+          '<strong>Record a synthetic-only usage declaration</strong>' +
+          '<label>Operation type</label><select name="operationType"><option value="aggregate-analysis">Aggregate analysis</option><option value="descriptive-statistics">Descriptive statistics</option><option value="quality-check">Quality check</option><option value="ai-evaluation">AI evaluation</option><option value="report-generation">Report generation</option><option value="other">Other</option></select>' +
+          '<label>Activity description</label><textarea name="activityDescription" rows="2" minlength="20" maxlength="800" required placeholder="Describe what was done within the approved synthetic-only scope."></textarea>' +
+          '<label>Public usage summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="800" required placeholder="Summarise the work for the community. Do not include personal information."></textarea>' +
+          '<button class="btn secondary" type="submit">Record usage declaration</button></form>'
+        : "";
+      return '<article class="research-access-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(request.communityName) + '</span><h3>' +
+        escapeHtml(request.protocolTitle) + '</h3><small>' + escapeHtml(request.applicantName) + ' · Submitted ' + escapeHtml(formatDate(request.reviewedAt || request.expiresAt || request.createdAt)) + '</small></div>' +
+        statusPill(visibleStatus) + '</div>' +
+        '<div class="research-protocol-details"><div><strong>Purpose</strong><span>' + escapeHtml(request.purpose) + '</span></div>' +
+        '<div><strong>Scope</strong><span>Synthetic demo only</span></div>' +
+        '<div><strong>Requested categories</strong><span>' + escapeHtml(request.requestedCategories.map(category => categoryLabels[category] || category).join(", ")) + '</span></div>' +
+        '<div><strong>Duration</strong><span>' + Number(request.requestedDurationDays) + ' days</span></div>' +
+        '<div><strong>Participant consents at review</strong><span>' + Number(request.approvedParticipantCount) + '</span></div>' +
+        (request.expiresAt ? '<div><strong>Expires</strong><span>' + escapeHtml(formatDate(request.expiresAt)) + '</span></div>' : '') +
+        '</div>' +
+        '<p>' + escapeHtml(request.publicSummary) + '</p>' +
+        (request.rationale ? '<details class="research-details"><summary>Applicant rationale (restricted to applicant and reviewers)</summary><p>' + escapeHtml(request.rationale) + '</p></details>' : '') +
+        (request.publicReviewSummary ? '<div class="record-note"><strong>Review outcome</strong><p>' + escapeHtml(request.publicReviewSummary) + '</p></div>' : '') +
+        (request.reviewNote ? '<details class="research-details"><summary>Internal reviewer note</summary><p>' + escapeHtml(request.reviewNote) + '</p></details>' : '') +
+        reviewForm + usageForm +
+        (canRevoke ? '<button type="button" class="btn danger" data-revoke-research-access="' + escapeHtml(request.id) + '">Revoke authorisation</button>' : '') +
+        '<p class="field-hint">Approval is a time-limited governance record only. MINDCOMMON v0.9 does not provide a data retrieval, export or download API.</p></article>';
+    }).join("");
+
+    const usageRows = usage.map(event => '<tr><td>' + escapeHtml(formatDate(event.recordedAt)) + '</td><td>' +
+      escapeHtml(event.actorName) + '</td><td>' + escapeHtml(event.operationType) + '</td><td>' +
+      escapeHtml(event.publicSummary) + '</td><td>' + Number(event.consentedParticipantCount) + '</td></tr>'
+    ).join("");
+
+    const reportPanel = report
+      ? '<section class="research-report"><div class="section-head"><div><h2>Community research governance report</h2><p>Generated ' + escapeHtml(formatDate(report.generatedAt)) + '</p></div></div>' +
+        '<div class="grid research-report-grid">' +
+        '<article class="stat"><div class="label">Protocols</div><div class="value">' + Object.values(report.protocolCounts).reduce((sum, value) => sum + Number(value), 0) + '</div><div class="hint">' + Number(report.protocolCounts.pending) + ' pending · ' + Number(report.protocolCounts.approved) + ' approved</div></article>' +
+        '<article class="stat"><div class="label">Access requests</div><div class="value">' + Object.values(report.accessRequestCounts).reduce((sum, value) => sum + Number(value), 0) + '</div><div class="hint">' + Number(report.accessRequestCounts.approved) + ' approved · ' + Number(report.accessRequestCounts.expired) + ' expired</div></article>' +
+        '<article class="stat"><div class="label">Usage declarations</div><div class="value">' + Number(report.usageEventCount) + '</div><div class="hint">Declarations recorded by request owners</div></article>' +
+        '</div><div class="research-report-benefits"><strong>Benefit-sharing commitments</strong><p>' +
+        Object.entries(report.benefitCommitmentCounts).map(([key, value]) => escapeHtml(key.replaceAll("-", " ")) + ': ' + Number(value)).join(' · ') +
+        '</p></div><div class="research-report-operations"><strong>Access request status</strong><p>' +
+        Object.entries(report.accessRequestCounts).map(([key, value]) => escapeHtml(key) + ': ' + Number(value)).join(' · ') +
+        '</p></div><p class="field-hint">Counts are limited to the report query window and do not independently verify research activity, external ethics review or delivery of community benefits.</p></section>'
+      : '<section class="panel empty-panel">Select a community and refresh to load its research governance report.</section>';
+
+    const communitySelector = communities.length
+      ? '<div class="research-community-filter">' + memberOptions + '<span class="field-hint">Policy version ' + Number(policy?.activeVersion || 0) +
+        ' · Maximum access ' + Number(researchPolicy.maximumAccessDurationDays) + ' days</span></div>'
+      : '<div class="panel empty-panel">No active community membership or visible community policy is available to this account.</div>';
+
+    return '<div class="governance-disclaimer"><strong>Research governance prototype — synthetic data only</strong><p>This workspace records proposed research protocols, community feedback, individual protocol-specific consent choices, access authorisations, usage declarations and reported benefit-sharing progress. It does not store mental-health records or give researchers access to participant data. Do not enter personal, identifying, patient or health information. Ethics positions and benefit delivery are reported by users, not independently verified.</p></div>' +
+      '<div class="section-head"><div><h2>Research and data use</h2><p>Protocol review, participant choice, time-limited synthetic access and community accountability.</p></div><button class="btn secondary" type="button" data-action="refresh-research">Refresh research workspace</button></div>' +
+      communitySelector + newProtocolForm +
+      '<div class="section-head"><div><h2>Community research protocols</h2><p>' + protocols.length + ' protocol(s) visible in this community.</p></div></div>' +
+      (protocolCards || '<div class="panel empty-panel">No research protocols have been submitted for this community.</div>') +
+      '<div class="section-head"><div><h2>Research access requests</h2><p>' + requests.length + ' request(s) in this community. Each approval is restricted to synthetic-demo scope and expires.</p></div></div>' +
+      (requestCards || '<div class="panel empty-panel">No research access requests have been submitted for this community.</div>') +
+      reportPanel +
+      '<div class="section-head"><div><h2>Research usage declarations</h2><p>Usage records are statements submitted by an authorised request owner; no underlying data is accessed by this interface.</p></div></div>' +
+      (usageRows
+        ? '<div class="table-wrap"><table><thead><tr><th>Recorded</th><th>Applicant</th><th>Operation</th><th>Public summary</th><th>Current consents counted</th></tr></thead><tbody>' + usageRows + '</tbody></table></div>'
+        : '<div class="panel empty-panel">No usage declarations have been recorded for this community.</div>');
+  }
+
   function viewDecisions() {
     const appealByDecision = new Map(state.governanceAppeals.map(appeal => [appeal.decisionId, appeal]));
     const decisions = state.governanceDecisions.map(decision => {
