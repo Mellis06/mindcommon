@@ -1445,6 +1445,212 @@
     setValue("minimumMeetingNoticeHours", config.operations.minimumMeetingNoticeHours);
   }
 
+  function defaultOperationsCommunityKey() {
+    if (state.operationsCommunityKey) return state.operationsCommunityKey;
+    const moderator = ["reviewer", "admin"].includes(state.user?.role);
+    if (moderator && state.communityPolicies.length) return state.communityPolicies[0].communityKey;
+    const membership = state.memberships.find(item => item.status === "active");
+    return membership ? membership.communityKey : "";
+  }
+
+  async function loadOperationsContext(communityKey) {
+    const key = String(communityKey || "").trim().toLocaleLowerCase();
+    state.operationsCommunityKey = key;
+    if (!key) {
+      state.operationsMembers = [];
+      state.operationsReport = null;
+      return;
+    }
+    const [members, report] = await Promise.all([
+      api("/operations/members?communityKey=" + encodeURIComponent(key)),
+      api("/operations/reports/" + encodeURIComponent(key))
+    ]);
+    state.operationsMembers = Array.isArray(members.members) ? members.members : [];
+    state.operationsReport = report.report || null;
+  }
+
+  async function refreshOperations(message) {
+    try {
+      await loadData();
+      if (state.operationsCommunityKey) await loadOperationsContext(state.operationsCommunityKey);
+      render();
+      if (message) flash(message);
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  async function loadMeetingAttendance(meetingId) {
+    const result = await api("/operations/meetings/" + encodeURIComponent(meetingId) + "/attendance");
+    state.operationsAttendance = {
+      ...state.operationsAttendance,
+      [meetingId]: result
+    };
+  }
+
+  function formDateToIso(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) throw new Error("Enter a valid date and time.");
+    return date.toISOString();
+  }
+
+  function collectAgendaItems(values) {
+    const items = [];
+    for (let index = 1; index <= 4; index += 1) {
+      const title = String(values.get("agendaTitle" + index) || "").trim();
+      const description = String(values.get("agendaDescription" + index) || "").trim();
+      if (title) items.push({ title, description });
+    }
+    return items;
+  }
+
+  async function submitOperationsMeeting(form) {
+    const values = new FormData(form);
+    const body = {
+      communityName: state.operationsCommunityKey,
+      title: values.get("title"),
+      purpose: values.get("purpose"),
+      startsAt: formDateToIso(values.get("startsAt")),
+      endsAt: formDateToIso(values.get("endsAt")),
+      format: values.get("format"),
+      venueDetails: values.get("venueDetails"),
+      agendaItems: collectAgendaItems(values)
+    };
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings", { method: "POST", body });
+      await refreshOperations("Meeting proposal submitted.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function scheduleOperationsMeeting(form) {
+    const values = new FormData(form);
+    const body = {
+      startsAt: formDateToIso(values.get("startsAt")),
+      endsAt: formDateToIso(values.get("endsAt")),
+      format: values.get("format"),
+      venueDetails: values.get("venueDetails")
+    };
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings/" + encodeURIComponent(form.dataset.scheduleMeeting) + "/schedule", { method: "POST", body });
+      await refreshOperations("Meeting scheduled under the active community policy.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function cancelOperationsMeeting(form) {
+    const values = new FormData(form);
+    if (!window.confirm("Cancel this community meeting? The cancellation reason will remain in the record.")) return;
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings/" + encodeURIComponent(form.dataset.cancelMeeting) + "/cancel", {
+        method: "POST",
+        body: { note: values.get("note") }
+      });
+      await refreshOperations("Meeting cancelled.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function saveOperationsAttendance(form) {
+    const records = $("[data-attendance-user]", form).map(field => ({
+      userId: field.dataset.attendanceUser,
+      status: field.value
+    }));
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings/" + encodeURIComponent(form.dataset.meetingAttendance) + "/attendance", {
+        method: "POST",
+        body: { records }
+      });
+      await refreshOperations("Attendance register saved and finalised.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function completeOperationsMeeting(form) {
+    const values = new FormData(form);
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings/" + encodeURIComponent(form.dataset.meetingMinutes) + "/minutes", {
+        method: "POST",
+        body: { minutesSummary: values.get("minutesSummary") }
+      });
+      await refreshOperations("Meeting completed and minutes recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitOperationsResolution(form) {
+    const values = new FormData(form);
+    const body = {
+      agendaItemTitle: values.get("agendaItemTitle"),
+      title: values.get("title"),
+      publicSummary: values.get("publicSummary"),
+      decisionMethod: values.get("decisionMethod"),
+      outcome: values.get("outcome")
+    };
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings/" + encodeURIComponent(form.dataset.meetingResolution) + "/resolutions", { method: "POST", body });
+      await refreshOperations("Community resolution recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function createOperationsAction(form) {
+    const values = new FormData(form);
+    const body = {
+      ownerUserId: values.get("ownerUserId"),
+      title: values.get("title"),
+      description: values.get("description"),
+      dueAt: formDateToIso(values.get("dueAt"))
+    };
+    setBusy(form, true);
+    try {
+      await api("/operations/resolutions/" + encodeURIComponent(form.dataset.createAction) + "/actions", { method: "POST", body });
+      await refreshOperations("Follow-up action assigned.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function updateOperationsAction(form) {
+    const values = new FormData(form);
+    const body = { status: values.get("status"), note: values.get("note") };
+    setBusy(form, true);
+    try {
+      await api("/operations/actions/" + encodeURIComponent(form.dataset.updateAction) + "/update", { method: "POST", body });
+      await refreshOperations("Action progress updated.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
   async function refreshRepresentation(message) {
     try {
       await loadData();
