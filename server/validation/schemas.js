@@ -1,6 +1,10 @@
 const { z } = require("zod");
 
 const purposes = ["programme", "research", "ai"];
+const participationTypes = ["community-member", "community-worker", "community-organisation", "civil-society", "researcher", "other"];
+const selectionMethods = ["community-defined", "open-call", "consensus", "election", "appointment", "other"];
+const decisionMethods = ["deliberation", "consensus", "election", "appointment", "other"];
+const adoptionMethods = ["community-deliberation", "consensus", "election", "appointment", "other"];
 
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -77,21 +81,15 @@ const membershipSchema = z.object({
 const membershipReviewSchema = z.object({
   status: z.enum(["active", "rejected"]),
   note: z.string().trim().min(20).max(600),
-  publicSummary: z.string().trim().min(20).max(500)
+  publicSummary: z.string().trim().min(20).max(500),
+  decisionMethod: z.enum(decisionMethods).optional()
 }).strict();
 
 const nominationSchema = z.object({
   membershipId: z.string().regex(/^[a-f\d]{24}$/i),
   roleTitle: z.string().trim().min(3).max(120),
   mandate: z.string().trim().min(30).max(1000),
-  selectionMethod: z.enum([
-    "community-defined",
-    "open-call",
-    "consensus",
-    "election",
-    "appointment",
-    "other"
-  ]),
+  selectionMethod: z.enum(selectionMethods),
   selectionDescription: z.string().trim().min(20).max(600)
 }).strict();
 
@@ -110,7 +108,8 @@ const nominationDecisionSchema = z.object({
   note: z.string().trim().min(20).max(600),
   publicSummary: z.string().trim().min(20).max(500),
   termStart: isoCalendarDateSchema.optional(),
-  termEnd: isoCalendarDateSchema.optional()
+  termEnd: isoCalendarDateSchema.optional(),
+  decisionMethod: z.enum(decisionMethods).optional()
 }).strict().superRefine((value, context) => {
   if (value.termStart && value.termEnd && new Date(value.termEnd) < new Date(value.termStart)) {
     context.addIssue({ code: "custom", path: ["termEnd"], message: "The term end date must be on or after the start date." });
@@ -139,7 +138,8 @@ const conflictDeclarationSchema = z.object({
 
 const conflictReviewSchema = z.object({
   status: z.enum(["cleared", "mitigation-agreed", "recusal-required"]),
-  note: z.string().trim().min(20).max(600)
+  note: z.string().trim().min(20).max(600),
+  decisionMethod: z.enum(decisionMethods).optional()
 }).strict();
 
 const appealSchema = z.object({
@@ -151,12 +151,62 @@ const appealSchema = z.object({
 const appealReviewSchema = z.object({
   status: z.enum(["upheld", "varied", "dismissed"]),
   note: z.string().trim().min(20).max(450),
-  implementationNote: z.string().trim().min(20).max(450).optional()
+  implementationNote: z.string().trim().min(20).max(450).optional(),
+  decisionMethod: z.enum(decisionMethods).optional()
 }).strict().superRefine((value, context) => {
   if (value.status === "varied" && (!value.implementationNote || value.implementationNote.length < 20)) {
     context.addIssue({ code: "custom", path: ["implementationNote"], message: "A varied outcome requires a follow-up implementation action." });
   }
 });
+
+const communityPolicyConfigurationSchema = z.object({
+  membership: z.object({
+    approvalRequired: z.boolean(),
+    allowedParticipationTypes: z.array(z.enum(participationTypes)).min(1).max(6),
+    eligibilityStatement: z.string().trim().min(20).max(700)
+  }).strict(),
+  representation: z.object({
+    allowedSelectionMethods: z.array(z.enum(selectionMethods)).min(1).max(6),
+    selfNominationAllowed: z.boolean(),
+    termRequired: z.boolean(),
+    minimumTermMonths: z.number().int().min(1).max(120).nullable(),
+    maximumTermMonths: z.number().int().min(1).max(120).nullable()
+  }).strict().superRefine((value, context) => {
+    if (value.minimumTermMonths !== null && value.maximumTermMonths !== null &&
+        value.maximumTermMonths < value.minimumTermMonths) {
+      context.addIssue({ code: "custom", path: ["maximumTermMonths"], message: "Maximum term must be at least the minimum term." });
+    }
+  }),
+  decisionMaking: z.object({
+    allowedMethods: z.array(z.enum(decisionMethods)).min(1).max(5),
+    processDescription: z.string().trim().min(20).max(800)
+  }).strict(),
+  // The application does not allow communities to turn off these baseline safeguards.
+  conflicts: z.object({
+    declarationRequired: z.literal(true),
+    independentReviewRequired: z.literal(true)
+  }).strict(),
+  appeals: z.object({
+    enabled: z.boolean(),
+    windowDays: z.number().int().min(1).max(365).nullable()
+  }).strict().superRefine((value, context) => {
+    if (!value.enabled && value.windowDays !== null) {
+      context.addIssue({ code: "custom", path: ["windowDays"], message: "A disabled appeal process cannot have an appeal deadline." });
+    }
+  })
+}).strict();
+
+const communityPolicyProposalSchema = z.object({
+  communityName: z.string().trim().min(3).max(120),
+  configuration: communityPolicyConfigurationSchema,
+  rationale: z.string().trim().min(30).max(1200)
+}).strict();
+
+const communityPolicyActivationSchema = z.object({
+  adoptionMethod: z.enum(adoptionMethods),
+  decisionMethod: z.enum(decisionMethods),
+  adoptionSummary: z.string().trim().min(30).max(800)
+}).strict();
 
 module.exports = {
   purposes,
@@ -177,5 +227,11 @@ module.exports = {
   conflictDeclarationSchema,
   conflictReviewSchema,
   appealSchema,
-  appealReviewSchema
+  appealReviewSchema,
+  communityPolicyConfigurationSchema,
+  communityPolicyProposalSchema,
+  communityPolicyActivationSchema,
+  decisionMethods,
+  selectionMethods,
+  participationTypes
 };
