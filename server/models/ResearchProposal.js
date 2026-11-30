@@ -37,6 +37,7 @@ const accessReviewSchema = new mongoose.Schema({
 const agreementSchema = new mongoose.Schema({
   version: { type: String, default: "MINDCOMMON-DUA-0.9", required: true },
   requesterAcceptedAt: { type: Date },
+  countersignAcknowledgement: { type: String, trim: true, maxlength: 800, default: "" },
   countersignedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   countersignedAt: { type: Date },
   conditions: {
