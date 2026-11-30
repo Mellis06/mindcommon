@@ -91,13 +91,26 @@ const policyVersionSchema = new mongoose.Schema({
   decisionId: { type: mongoose.Schema.Types.ObjectId, ref: "GovernanceDecision" }
 }, { _id: false });
 
+const proposalHistorySchema = new mongoose.Schema({
+  status: { type: String, enum: ["withdrawn", "rejected"], required: true },
+  baseVersion: { type: Number, required: true, min: 0 },
+  rationale: { type: String, required: true, trim: true, maxlength: 1200 },
+  publicSummary: { type: String, required: true, trim: true, maxlength: 800 },
+  internalNote: { type: String, trim: true, maxlength: 800, default: "" },
+  proposedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  proposedAt: { type: Date, required: true },
+  decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  decidedAt: { type: Date, default: Date.now, required: true }
+}, { _id: false });
+
 const communityGovernancePolicySchema = new mongoose.Schema({
   communityName: { type: String, required: true, trim: true, maxlength: 120 },
   communityKey: { type: String, required: true, trim: true, lowercase: true, unique: true, index: true },
   activeVersion: { type: Number, default: 0, min: 0, required: true },
   activeConfiguration: { type: policyConfigurationSchema, default: undefined },
   pendingProposal: { type: pendingProposalSchema, default: null },
-  history: { type: [policyVersionSchema], default: [] }
+  history: { type: [policyVersionSchema], default: [] },
+  proposalHistory: { type: [proposalHistorySchema], default: [] }
 }, { timestamps: true, versionKey: false });
 
 communityGovernancePolicySchema.index({ communityKey: 1 }, { unique: true });
