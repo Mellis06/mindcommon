@@ -56,6 +56,7 @@ function publicDecision(decision, userId) {
     decidedAt: decision.decidedAt,
     decidingRole: decision.decidedBy && decision.decidedBy.role ? decision.decidedBy.role : "moderator",
     appealOpen: Boolean(decision.appealOpen),
+    decisionMethod: decision.decisionMethod || null,
     appealDeadline: decision.appealDeadline || null,
     canAppeal
   };
@@ -194,7 +195,7 @@ router.post("/memberships/:id/review", requireRole("admin"), validateBody(member
   try {
     if (!validId(req.params.id)) return res.status(400).json({ error: "INVALID_ID", message: "The membership ID is invalid." });
     const { status, note } = req.validatedBody;
-    const currentMembership = await CommunityMembership.findById(req.params.id).select("userId status");
+    const currentMembership = await CommunityMembership.findById(req.params.id).select("userId status communityKey");
     if (!currentMembership || currentMembership.status !== "pending") {
       return res.status(409).json({ error: "MEMBERSHIP_REVIEW_CONFLICT", message: "The membership is missing or has already been reviewed." });
     }
