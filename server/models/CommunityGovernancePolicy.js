@@ -64,6 +64,13 @@ const policyConfigurationSchema = new mongoose.Schema({
     enabled: { type: Boolean, default: true, required: true },
     // null means that the community has not set a fixed deadline.
     windowDays: { type: Number, min: 1, max: 365, default: null }
+  },
+  operations: {
+    agendaRequired: { type: Boolean, default: true },
+    minutesRequired: { type: Boolean, default: true },
+    attendanceRecordRequired: { type: Boolean, default: true },
+    resolutionsRequireAgendaItem: { type: Boolean, default: true },
+    minimumMeetingNoticeHours: { type: Number, min: 0, max: 720, default: 24 }
   }
 }, { _id: false });
 
