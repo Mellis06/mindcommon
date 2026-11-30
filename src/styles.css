@@ -226,3 +226,8 @@
   .research-community-filter{align-items:stretch}
   .research-community-filter select{width:100%;min-width:0}
 }
+
+.research-feedback-comment{border-top:1px solid #e8eef2;padding:10px 0}
+.research-feedback-comment strong{font-size:10px;color:#455a70}
+.research-feedback-comment p{font-size:11px;line-height:1.55;color:#5e7184;margin:5px 0}
+.research-feedback-comment small{font-size:9px;color:#8a98a7}
