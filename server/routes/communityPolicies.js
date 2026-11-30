@@ -252,6 +252,7 @@ router.post("/:id/activate", requireRole("reviewer", "admin"), validateBody(comm
       publicSummary: req.validatedBody.adoptionSummary,
       outcome: "activated",
       decisionMethod: decisionCheck.method,
+      policyVersion: nextVersion,
       decidedBy: req.user._id,
       appealOpen: false
     });
@@ -339,6 +340,7 @@ router.post("/:id/reject", requireRole("reviewer", "admin"), validateBody(commun
       publicSummary: req.validatedBody.publicSummary,
       outcome: "rejected",
       decisionMethod: decisionCheck.method,
+      policyVersion: current.activeVersion,
       affectedUserId: pending.proposedBy,
       decidedBy: req.user._id,
       appealOpen: false
