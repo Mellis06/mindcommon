@@ -193,3 +193,36 @@ test("a varied appeal outcome requires a documented implementation action", () =
     implementationNote: "The membership status will be updated by the admin team and a revised notice issued."
   }).success, true);
 });
+
+
+test("representative term dates are optional and checked for chronological order", () => {
+  const { nominationDecisionSchema } = require("../server/validation/schemas");
+  const base = {
+    status: "appointed",
+    note: "Appointment recorded after the community selection process was reviewed.",
+    publicSummary: "The nominee is appointed under the community-defined process."
+  };
+  assert.equal(nominationDecisionSchema.safeParse(base).success, true);
+  assert.equal(nominationDecisionSchema.safeParse({
+    ...base,
+    termStart: "2027-01-01",
+    termEnd: "2027-12-31"
+  }).success, true);
+  assert.equal(nominationDecisionSchema.safeParse({
+    ...base,
+    termStart: "2027-12-31",
+    termEnd: "2027-01-01"
+  }).success, false);
+});
+
+test("representative resignation and term ending require public and internal reasons", () => {
+  const { nominationEndSchema } = require("../server/validation/schemas");
+  assert.equal(nominationEndSchema.safeParse({
+    note: "The representative requested to step down from the role.",
+    publicSummary: "The representative has resigned from the appointment."
+  }).success, true);
+  assert.equal(nominationEndSchema.safeParse({
+    note: "Ended",
+    publicSummary: "Done"
+  }).success, false);
+});
