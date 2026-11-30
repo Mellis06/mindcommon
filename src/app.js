@@ -527,6 +527,7 @@
           '<strong>' + (nomination.isMine ? "Resign from this appointment" : "Record end of appointment") + '</strong>' +
           '<label>Internal note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Explain the reason for the resignation or end of appointment."></textarea>' +
           '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write a short summary for the decision register."></textarea>' +
+          decisionMethodSelect(activeConfiguration) +
           '<button class="btn secondary" type="submit">' + (nomination.isMine ? "Record resignation" : "End appointment") + '</button></form>'
         : "";
 
@@ -739,7 +740,7 @@
       return '<article class="decision-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(decision.reference) +
         ' · ' + escapeHtml(decision.communityName) + '</span><h3>' + escapeHtml(decision.title) + '</h3><small>' +
         escapeHtml(formatDate(decision.decidedAt)) + ' · Recorded by ' + escapeHtml(decision.decidingRole || "moderator") +
-        '</small></div>' + statusPill(decision.outcome) + '</div><p class="record-description">' +
+        (decision.decisionMethod ? ' · Method: ' + escapeHtml(decision.decisionMethod) : '') + '</small></div>' + statusPill(decision.outcome) + '</div><p class="record-description">' +
         escapeHtml(decision.publicSummary) + '</p>' +
         (decision.appealDeadline ? '<p class="field-hint">Appeal deadline: ' + escapeHtml(formatDate(decision.appealDeadline)) + '</p>' : '') +
         (decision.canAppeal ? '<p class="field-hint">You are recorded as the affected party for this decision.</p>' : '') +
@@ -1145,8 +1146,8 @@
     };
     setBusy(form, true);
     try {
-      await api("/representation/memberships", { method: "POST", body });
-      await refreshRepresentation("Membership request submitted for review.");
+      const response = await api("/representation/memberships", { method: "POST", body });
+      await refreshRepresentation(response.message || "Membership request submitted for review.");
     } catch (error) {
       handleApiError(error);
     } finally {
@@ -1274,7 +1275,8 @@
     const values = new FormData(form);
     const body = {
       note: values.get("note"),
-      publicSummary: values.get("publicSummary")
+      publicSummary: values.get("publicSummary"),
+      decisionMethod: values.get("decisionMethod")
     };
     const action = form.closest(".nomination-card")?.querySelector(".record-head h3")?.textContent || "this appointment";
     if (!window.confirm("Record the end of " + action + "?")) return;
