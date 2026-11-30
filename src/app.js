@@ -1481,6 +1481,11 @@
 
 
   document.addEventListener("change", event => {
+    const policyCommunity = event.target.closest('select[data-policy-community]');
+    if (policyCommunity) {
+      updatePolicyFormForCommunity(policyCommunity);
+      return;
+    }
     const toggle = event.target.closest('input[name="hasConflict"]');
     if (!toggle) return;
     const form = toggle.closest(".conflict-declaration-form");
@@ -1585,6 +1590,12 @@
       return;
     }
 
+    const cancelPolicyButton = event.target.closest("[data-policy-cancel]");
+    if (cancelPolicyButton) {
+      await cancelCommunityPolicy(cancelPolicyButton.dataset.policyCancel);
+      return;
+    }
+
     const action = event.target.closest("[data-action]");
     if (action && action.dataset.action === "refresh-representation") {
       await refreshRepresentation("Community representation records refreshed.");
@@ -1610,6 +1621,8 @@
 
     if (form.id === "auth-form") await submitAuth(form);
     else if (form.id === "request-form") await submitRequest(form);
+    else if (form.id === "community-policy-form") await submitCommunityPolicy(form);
+    else if (form.matches("[data-policy-activate]")) await activateCommunityPolicy(form);
     else if (form.id === "membership-form") await submitMembership(form);
     else if (form.matches("[data-membership-review]")) await reviewMembership(form);
     else if (form.matches("[data-nomination-membership]")) await submitNomination(form);
