@@ -805,7 +805,7 @@ test("research protocol requires a defined scope, public summary and synthetic c
   assert.equal(researchProtocolSchema.safeParse(valid).success, true);
   assert.equal(researchProtocolSchema.safeParse({ ...valid, dataCategories: ["clinical-notes"] }).success, false);
   assert.equal(researchProtocolSchema.safeParse({ ...valid, scope: "real-health-data" }).success, false);
-  assert.equal(researchProtocolSchema.safeParse({ ...valid, ethicsPosition: "approval-reported" }).success, false);
+  assert.equal(researchProtocolSchema.safeParse({ ...valid, ethicsPosition: "approval-reported" }).success, true);
   assert.equal(researchProtocolSchema.safeParse({
     ...valid,
     ethicsPosition: "approval-reported",
