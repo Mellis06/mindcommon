@@ -118,7 +118,8 @@ const nominationDecisionSchema = z.object({
 
 const nominationEndSchema = z.object({
   note: z.string().trim().min(20).max(600),
-  publicSummary: z.string().trim().min(20).max(500)
+  publicSummary: z.string().trim().min(20).max(500),
+  decisionMethod: z.enum(decisionMethods).optional()
 }).strict();
 
 const conflictDeclarationSchema = z.object({
