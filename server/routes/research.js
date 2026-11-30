@@ -82,12 +82,23 @@ async function latestConsentsForProtocol(protocolId, protocolVersion) {
 
 async function countEligibleConsents(protocol, categories) {
   const latest = await latestConsentsForProtocol(protocol._id, protocol.protocolVersion);
-  return latest.filter((record) =>
+  const eligibleIds = latest.filter((record) =>
     record.status === "granted" &&
     record.purpose === protocol.purpose &&
     record.scope === "synthetic-demo" &&
     categories.every((category) => record.dataCategories.includes(category))
-  ).length;
+  ).map((record) => record.userId);
+
+  if (!eligibleIds.length) return 0;
+
+  // A consent is counted only while the person remains an active member of the protocol's community.
+  const activeMemberIds = await CommunityMembership.find({
+    communityKey: protocol.communityKey,
+    userId: { $in: eligibleIds },
+    status: "active"
+  }).distinct("userId");
+
+  return activeMemberIds.length;
 }
 
 async function getMyLatestProtocolConsent(protocolId, userId) {
@@ -489,6 +500,9 @@ router.post("/protocols/:id/review", requireRole("reviewer", "admin"), validateB
     if (!(await activeMembership(req.user._id, protocol.communityKey))) {
       return res.status(403).json({ error: "COMMUNITY_REVIEWER_REQUIRED", message: "A protocol reviewer must also have active membership in the affected community." });
     }
+    if (!(await activeMembership(protocol.submittedBy, protocol.communityKey))) {
+      return res.status(409).json({ error: "PROTOCOL_OWNER_MEMBERSHIP_INACTIVE", message: "The protocol owner must remain an active community member while the protocol is under review." });
+    }
 
     const policy = await getCommunityPolicy(protocol.communityKey);
     const settings = await getResearchSettings(protocol.communityKey, policy ? policy.activeVersion : protocol.policyVersion);
@@ -736,6 +750,9 @@ router.post("/access-requests/:id/review", requireRole("reviewer", "admin"), val
     if (!(await activeMembership(req.user._id, request.communityKey))) {
       return res.status(403).json({ error: "COMMUNITY_REVIEWER_REQUIRED", message: "An access reviewer must also have active membership in the affected community." });
     }
+    if (!(await activeMembership(request.submittedBy, request.communityKey))) {
+      return res.status(409).json({ error: "ACCESS_OWNER_MEMBERSHIP_INACTIVE", message: "The access applicant must remain an active community member during review." });
+    }
 
     const protocol = await ResearchProtocol.findById(request.protocolId);
     if (!protocol || protocol.status !== "approved" || protocol.protocolVersion !== request.protocolVersion) {
@@ -873,6 +890,9 @@ router.post("/access-requests/:id/usage", validateBody(researchUsageSchema), asy
     }
     if (request.submittedBy.toString() !== req.user._id.toString()) {
       return res.status(403).json({ error: "ACCESS_OWNER_REQUIRED", message: "Only the access request applicant can record usage under this authorisation." });
+    }
+    if (!(await activeMembership(req.user._id, request.communityKey))) {
+      return res.status(403).json({ error: "ACTIVE_MEMBERSHIP_REQUIRED", message: "The access applicant must remain an active community member to declare usage." });
     }
     if (!request.expiresAt || new Date(request.expiresAt).getTime() <= Date.now()) {
       return res.status(409).json({ error: "ACCESS_EXPIRED", message: "The access authorisation has expired." });
