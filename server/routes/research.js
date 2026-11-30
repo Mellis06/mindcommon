@@ -62,7 +62,7 @@ async function loadProposal(id) {
   return ResearchProposal.findById(id);
 }
 
-function publicProposal(proposal, viewer, populated) {
+function publicProposal(proposal, viewer, populated, viewerHasCommunityMembership = false) {
   const doc = populated || proposal;
   const applicant = doc.submittedBy;
   const communityReviewer = doc.communityReview && doc.communityReview.reviewedBy;
@@ -121,24 +121,24 @@ function publicProposal(proposal, viewer, populated) {
       countersignedAt: doc.agreement.countersignedAt || null,
       countersignedByName: countersigner && countersigner.name ? countersigner.name : null
     },
-    canReviewCommunity: moderator && !doc.communityReview.reviewedBy && applicantId !== viewer._id.toString(),
-    canRecordEthics: moderator && doc.communityReview.status === "approved" &&
+    canReviewCommunity: moderator && viewerHasCommunityMembership && !doc.communityReview.reviewedBy && applicantId !== viewer._id.toString(),
+    canRecordEthics: moderator && viewerHasCommunityMembership && doc.communityReview.status === "approved" &&
       !doc.ethicsReview.recordedBy && applicantId !== viewer._id.toString() &&
       (!communityReviewer || communityReviewer._id?.toString() !== viewer._id.toString()),
     canAcceptAgreement: applicantId === viewer._id.toString() &&
       doc.status === "ethics-cleared" && !doc.agreement.requesterAcceptedAt,
-    canCountersignAgreement: moderator && doc.status === "ethics-cleared" &&
+    canCountersignAgreement: moderator && viewerHasCommunityMembership && doc.status === "ethics-cleared" &&
       Boolean(doc.agreement.requesterAcceptedAt) && !doc.agreement.countersignedAt &&
       applicantId !== viewer._id.toString() &&
       (!communityReviewer || communityReviewer._id?.toString() !== viewer._id.toString()) &&
       (!ethicsReviewer || ethicsReviewer._id?.toString() !== viewer._id.toString()),
-    canReviewAccess: moderator && doc.status === "ethics-cleared" &&
+    canReviewAccess: moderator && viewerHasCommunityMembership && doc.status === "ethics-cleared" &&
       Boolean(doc.agreement.countersignedAt) && doc.accessReview.status === "pending" &&
       applicantId !== viewer._id.toString() &&
       (!communityReviewer || communityReviewer._id?.toString() !== viewer._id.toString()) &&
       (!ethicsReviewer || ethicsReviewer._id?.toString() !== viewer._id.toString()) &&
       (!countersigner || countersigner._id?.toString() !== viewer._id.toString()),
-    canActivate: moderator && doc.status === "access-approved" &&
+    canActivate: moderator && viewerHasCommunityMembership && doc.status === "access-approved" &&
       applicantId !== viewer._id.toString() &&
       (!communityReviewer || communityReviewer._id?.toString() !== viewer._id.toString()) &&
       (!ethicsReviewer || ethicsReviewer._id?.toString() !== viewer._id.toString()) &&
@@ -221,7 +221,7 @@ async function expireOverdueGrants(communityKey, triggeredBy) {
 }
 
 async function canViewCommunity(user, communityKey) {
-  if (isModerator(user)) return true;
+  if (user.role === "admin") return true;
   return Boolean(await activeMembership(user._id, communityKey));
 }
 
@@ -254,7 +254,16 @@ router.get("/proposals", async (req, res, next) => {
       .populate("accessReview.reviewedBy", "name role")
       .populate("agreement.countersignedBy", "name role")
       .lean();
-    res.json({ proposals: proposals.map((proposal) => publicProposal(proposal, req.user, proposal)) });
+    const activeKeys = await CommunityMembership.find({ userId: req.user._id, status: "active" }).distinct("communityKey");
+    const activeKeySet = new Set(activeKeys);
+    res.json({
+      proposals: proposals.map((proposal) => publicProposal(
+        proposal,
+        req.user,
+        proposal,
+        activeKeySet.has(proposal.communityKey)
+      ))
+    });
   } catch (error) {
     next(error);
   }
@@ -306,7 +315,7 @@ router.post("/proposals", validateBody(researchProposalSchema), async (req, res,
 
     const populated = await getProposalPopulated(proposal._id);
     res.status(201).json({
-      proposal: publicProposal(populated, req.user, populated),
+      proposal: publicProposal(populated, req.user, populated, true),
       message: "Research proposal submitted for community review. Approval does not provide access to any data in this prototype."
     });
   } catch (error) {
