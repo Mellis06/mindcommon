@@ -195,3 +195,6 @@ Protocol submissions record the community policy version active at submission. A
 ### Ethics and benefit-sharing evidence limits
 
 Ethics approval/not-required positions and references are self-reported by applicants. The application does not connect to an ethics committee or verify approval documents. Benefit commitments and reported delivery are also applicant declarations. The workflow provides a record for community oversight, not independent assurance.
+
+
+For separation of roles in the prototype, the protocol submitter is excluded from participant consent eligibility for that protocol. Consent eligibility also requires current active community membership; a former member's historic grant does not count toward a later access approval or usage declaration.
