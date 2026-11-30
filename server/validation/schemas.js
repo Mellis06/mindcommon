@@ -351,6 +351,7 @@ const benefitCommitmentSchema = z.object({
 }).strict();
 
 const researchProtocolSchema = z.object({
+  communityName: z.string().trim().min(3).max(120),
   organisation: z.string().trim().min(2).max(160),
   title: z.string().trim().min(10).max(180),
   publicSummary: z.string().trim().min(40).max(1600),
