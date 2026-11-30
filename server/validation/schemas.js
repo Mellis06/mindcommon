@@ -326,6 +326,117 @@ const actionItemUpdateSchema = z.object({
   note: z.string().trim().min(20).max(800)
 }).strict();
 
+
+
+const researchBenefitCommitmentInputSchema = z.object({
+  title: z.string().trim().min(8).max(140),
+  description: z.string().trim().min(30).max(700),
+  beneficiary: z.string().trim().min(3).max(120),
+  dueAt: isoDateTimeSchema
+}).strict();
+
+const researchProposalSchema = z.object({
+  communityName: z.string().trim().min(3).max(120),
+  title: z.string().trim().min(10).max(180),
+  publicSummary: z.string().trim().min(40).max(2000),
+  researchQuestion: z.string().trim().min(30).max(1200),
+  methodologySummary: z.string().trim().min(40).max(2000),
+  purpose: z.enum(["research", "ai"]),
+  leadResearcher: z.string().trim().min(2).max(120),
+  leadOrganisation: z.string().trim().min(2).max(180),
+  dataScope: z.literal("synthetic-demo"),
+  dataCategories: z.array(z.enum([
+    "synthetic-governance-metadata",
+    "synthetic-consent-metadata",
+    "synthetic-operations-metadata"
+  ])).min(1).max(3),
+  accessMode: z.enum(["aggregate-only", "synthetic-records"]),
+  requestedDurationDays: z.number().int().min(1).max(90),
+  retentionAndDeletionPlan: z.string().trim().min(40).max(1200),
+  securityAndMinimisationPlan: z.string().trim().min(40).max(1600),
+  participantSafeguardsPlan: z.string().trim().min(40).max(1600),
+  futureRealDataBoundaryAcknowledged: z.literal(true),
+  benefitPlan: z.object({
+    communityBenefitSummary: z.string().trim().min(40).max(1600),
+    returnOutputs: z.string().trim().min(30).max(1200),
+    capacityBuilding: z.string().trim().min(30).max(1200),
+    communityOversight: z.string().trim().min(30).max(1200),
+    commitments: z.array(researchBenefitCommitmentInputSchema).min(1).max(10)
+  }).strict()
+}).strict();
+
+const communityResearchReviewSchema = z.object({
+  outcome: z.enum(["approved", "rejected"]),
+  decisionMethod: z.enum(decisionMethods),
+  publicSummary: z.string().trim().min(30).max(1000),
+  internalNote: z.string().trim().min(20).max(1000)
+}).strict();
+
+const ethicsEvidenceSchema = z.object({
+  status: z.enum(["evidence-confirmed", "not-required-confirmed", "rejected"]),
+  bodyName: z.string().trim().min(3).max(180),
+  evidenceReference: z.string().trim().min(3).max(240),
+  determinationSummary: z.string().trim().min(30).max(1200)
+}).strict();
+
+const dataUseAgreementCountersignSchema = z.object({
+  acknowledgement: z.string().trim().min(30).max(800)
+}).strict();
+
+const researchAccessReviewSchema = z.object({
+  outcome: z.enum(["approved", "rejected"]),
+  decisionNote: z.string().trim().min(30).max(1200),
+  publicSummary: z.string().trim().min(30).max(1000)
+}).strict();
+
+const grantStatusChangeSchema = z.object({
+  reason: z.string().trim().min(30).max(1000)
+}).strict();
+
+const researchUsageReportSchema = z.object({
+  periodStart: isoDateTimeSchema,
+  periodEnd: isoDateTimeSchema,
+  syntheticRecordsUsed: z.number().int().min(0).max(1000000),
+  purposeComplianceConfirmed: z.literal(true),
+  publicOutputSummary: z.string().trim().min(30).max(1600),
+  benefitProgressSummary: z.string().trim().min(30).max(1200),
+  incidentReported: z.boolean(),
+  incidentSummary: z.string().trim().max(1200).default(""),
+  containsPersonalData: z.literal(false)
+}).strict().superRefine((value, context) => {
+  if (new Date(value.periodEnd).getTime() <= new Date(value.periodStart).getTime()) {
+    context.addIssue({
+      code: "custom",
+      path: ["periodEnd"],
+      message: "The reporting period end must be after its start."
+    });
+  }
+  if (value.incidentReported && value.incidentSummary.length < 30) {
+    context.addIssue({
+      code: "custom",
+      path: ["incidentSummary"],
+      message: "Describe the incident in at least 30 characters without including personal or health data."
+    });
+  }
+  if (!value.incidentReported && value.incidentSummary.trim()) {
+    context.addIssue({
+      code: "custom",
+      path: ["incidentSummary"],
+      message: "Leave the incident summary empty when no incident is reported."
+    });
+  }
+});
+
+const researchUsageReviewSchema = z.object({
+  status: z.enum(["accepted", "follow-up-required"]),
+  reviewNote: z.string().trim().min(20).max(800)
+}).strict();
+
+const researchBenefitUpdateSchema = z.object({
+  status: z.enum(["planned", "in-progress", "completed", "blocked"]),
+  note: z.string().trim().min(20).max(800)
+}).strict();
+
 module.exports = {
   purposes,
   registerSchema,
@@ -360,5 +471,15 @@ module.exports = {
   meetingMinutesSchema,
   resolutionCreateSchema,
   actionItemCreateSchema,
-  actionItemUpdateSchema
+  actionItemUpdateSchema,
+  researchBenefitCommitmentInputSchema,
+  researchProposalSchema,
+  communityResearchReviewSchema,
+  ethicsEvidenceSchema,
+  dataUseAgreementCountersignSchema,
+  researchAccessReviewSchema,
+  grantStatusChangeSchema,
+  researchUsageReportSchema,
+  researchUsageReviewSchema,
+  researchBenefitUpdateSchema
 };
