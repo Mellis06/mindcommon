@@ -31,6 +31,16 @@ The roadmap is provisional and should be revised through community and prospecti
 - [ ] Add MongoDB integration tests, OpenAPI specification, and a formal policy-enforcement design.
 - [ ] Complete independent code, privacy, and security review before any pilot.
 
+## Stage 2b — Community representation and accountability scaffolding
+
+- [x] Add self-requested community membership records and administrator review.
+- [x] Add member self-nomination with configurable selection-method recording.
+- [x] Add restricted conflict-of-interest declarations and reviewer assessment.
+- [x] Add a public-safe formal decision register.
+- [x] Add appeals by the account recorded as directly affected, with independent adjudicator checks.
+- [ ] Co-design membership criteria, representative selection, terms, appeals, and conflict-management policy with affected communities.
+- [ ] Implement community-approved policy configuration and an audited process for executing varied appeal outcomes.
+
 ## Stage 3 — Independent review and controlled usability testing
 
 - [ ] Accessibility and plain-language review.
