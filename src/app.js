@@ -507,6 +507,13 @@
       const withdraw = nomination.isMine && nomination.status === "submitted"
         ? '<button class="btn secondary" type="button" data-withdraw-nomination="' + escapeHtml(nomination.id) + '">Withdraw nomination</button>'
         : "";
+      const endAppointment = nomination.status === "appointed" && (nomination.isMine || moderator)
+        ? '<form class="appointment-end-form" data-end-appointment="' + escapeHtml(nomination.id) + '">' +
+          '<strong>' + (nomination.isMine ? "Resign from this appointment" : "Record end of appointment") + '</strong>' +
+          '<label>Internal note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Explain the reason for the resignation or end of appointment."></textarea>' +
+          '<label>Public decision summary</label><textarea name="publicSummary" rows="2" minlength="20" maxlength="500" required placeholder="Write a short summary for the decision register."></textarea>' +
+          '<button class="btn secondary" type="submit">' + (nomination.isMine ? "Record resignation" : "End appointment") + '</button></form>'
+        : "";
 
       return '<article class="nomination-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(nomination.communityName) +
         '</span><h3>' + escapeHtml(nomination.roleTitle) + '</h3><small>Candidate: ' + escapeHtml(nomination.nomineeName) +
@@ -514,7 +521,7 @@
         statusPill(nomination.status) + '</div><p class="record-description">' + escapeHtml(nomination.mandate) +
         '</p><p class="field-hint">Selection process: ' + escapeHtml(nomination.selectionDescription) + '</p>' +
         (nomination.decisionNote ? '<p class="record-note">' + escapeHtml(nomination.decisionNote) + '</p>' : '') +
-        disclosureStatus + conflictForm + coiReviewForm + nominationDecisionForm + withdraw + '</article>';
+        disclosureStatus + conflictForm + coiReviewForm + nominationDecisionForm + withdraw + endAppointment + '</article>';
     }).join("");
 
     const memberWarnings = '<div class="governance-disclaimer"><strong>Membership and representation are not automatically verified by this software.</strong><p>Community names and participation types are self-declared. An active membership is an application record, not proof of identity or lived experience. A recorded appointment does not establish community-wide legitimacy. Each community must define its own fair selection and accountability process.</p></div>';
@@ -1012,6 +1019,28 @@
     }
   }
 
+  async function endAppointment(form) {
+    const values = new FormData(form);
+    const body = {
+      note: values.get("note"),
+      publicSummary: values.get("publicSummary")
+    };
+    const action = form.closest(".nomination-card")?.querySelector(".record-head h3")?.textContent || "this appointment";
+    if (!window.confirm("Record the end of " + action + "?")) return;
+    setBusy(form, true);
+    try {
+      await api("/representation/nominations/" + encodeURIComponent(form.dataset.endAppointment) + "/end-term", {
+        method: "POST",
+        body
+      });
+      await refreshRepresentation("Appointment end recorded in the decision register.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
   async function submitAppeal(form) {
     const values = new FormData(form);
     const body = {
@@ -1237,6 +1266,7 @@
     else if (form.matches("[data-conflict-nomination]")) await submitConflictDeclaration(form);
     else if (form.matches("[data-conflict-review]")) await reviewConflict(form);
     else if (form.matches("[data-nomination-decision]")) await decideNomination(form);
+    else if (form.matches("[data-end-appointment]")) await endAppointment(form);
     else if (form.matches("[data-appeal-decision]")) await submitAppeal(form);
     else if (form.matches("[data-appeal-review]")) await reviewAppeal(form);
     else if (form.id === "governance-proposal-form") await submitGovernanceProposal(form);
