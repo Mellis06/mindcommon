@@ -602,6 +602,9 @@ router.post("/protocols/:id/status", validateBody(researchRevokeSchema), async (
     if (!owner && !isModerator(req.user)) {
       return res.status(403).json({ error: "FORBIDDEN", message: "Only the protocol owner or an authorised moderator can close a protocol." });
     }
+    if (isModerator(req.user) && !(await activeMembership(req.user._id, protocol.communityKey))) {
+      return res.status(403).json({ error: "COMMUNITY_REVIEWER_REQUIRED", message: "A moderator must also have active membership in the affected community to suspend its protocol." });
+    }
     const nextStatus = isModerator(req.user) ? "suspended" : "closed";
     if (protocol.status === "suspended" && nextStatus === "suspended") {
       return res.status(409).json({ error: "ALREADY_SUSPENDED", message: "This protocol is already suspended." });
