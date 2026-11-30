@@ -13,17 +13,19 @@ async function getActiveCommunityConfiguration(communityKey) {
 }
 
 async function getAppealSettings(communityKey) {
-  const configuration = await getActiveCommunityConfiguration(communityKey);
-  if (!configuration) return { appealOpen: true, appealDeadline: null };
+  const policy = await getCommunityPolicy(communityKey);
+  const configuration = policy && policy.activeVersion > 0 ? policy.activeConfiguration : null;
+  const policyVersion = policy ? policy.activeVersion : 0;
+  if (!configuration) return { policyVersion, appealOpen: true, appealDeadline: null };
 
   const settings = configuration.appeals || {};
-  if (settings.enabled === false) return { appealOpen: false, appealDeadline: null };
+  if (settings.enabled === false) return { policyVersion, appealOpen: false, appealDeadline: null };
 
   const appealDeadline = Number.isInteger(settings.windowDays)
     ? new Date(Date.now() + settings.windowDays * 24 * 60 * 60 * 1000)
     : null;
 
-  return { appealOpen: true, appealDeadline };
+  return { policyVersion, appealOpen: true, appealDeadline };
 }
 
 function termDurationInMonths(startDate, endDate) {
