@@ -91,3 +91,21 @@ Measures should be agreed with affected communities and must not create pressure
 - [ ] Add database-backed integration tests and browser end-to-end tests for all moderator/member roles.
 - [ ] Co-design meeting notice, attendance, minutes publication, action ownership and reporting procedures with participating communities.
 - [ ] Complete independent accessibility, privacy, safeguarding, legal, ethics and security reviews before real-world use.
+
+
+## Stage 2e — Community research and data access governance (v0.9)
+
+- [x] Add community-scoped research protocol records with synthetic-only categories.
+- [x] Add protocol-specific participant consent and withdrawal history.
+- [x] Add community feedback and independent protocol review.
+- [x] Record research protocol decisions in the shared governance decision register.
+- [x] Add purpose/category/duration-bound synthetic-demo access requests.
+- [x] Recheck current participant consent before access review and each usage declaration.
+- [x] Add access expiry and applicant/moderator revocation.
+- [x] Add applicant-declared synthetic-only usage events and community-facing summaries.
+- [x] Add community benefit-sharing commitments and owner-reported progress.
+- [x] Add community policy settings for research review, benefit sharing, ethics references and access duration.
+- [ ] Add database-backed integration tests for concurrency, withdrawal and expiry edge cases.
+- [ ] Add browser end-to-end tests for member, protocol owner, reviewer and admin workflows.
+- [ ] Co-design protocol notices, consent language, community review rules, appeals, retention and benefit-sharing with affected communities.
+- [ ] Obtain appropriate external ethics, legal, data-protection, safeguarding and independent security reviews before any real-data proposal or pilot.
