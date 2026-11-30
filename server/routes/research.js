@@ -288,6 +288,9 @@ router.post("/protocols", validateBody(researchProtocolSchema), async (req, res,
     if (settings.benefitSharingRequired && values.benefitCommitments.length === 0) {
       return res.status(400).json({ error: "BENEFIT_PLAN_REQUIRED", message: "The active community policy requires at least one benefit-sharing commitment." });
     }
+    if (settings.ethicsReferenceRequired && values.ethicsPosition === "approval-reported" && values.ethicsReference.trim().length < 5) {
+      return res.status(400).json({ error: "ETHICS_REFERENCE_REQUIRED", message: "The active community policy requires an applicant-supplied reference when external ethics approval is reported." });
+    }
     if (values.benefitCommitments.some((item) => new Date(item.dueAt) <= new Date())) {
       return res.status(400).json({ error: "BENEFIT_DATE_INVALID", message: "Benefit commitment due dates must be in the future." });
     }
