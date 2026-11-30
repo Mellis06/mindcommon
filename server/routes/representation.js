@@ -500,9 +500,10 @@ router.post("/nominations/:id/end-term", validateBody(nominationEndSchema), asyn
     if (!decisionCheck.valid) {
       return res.status(400).json({ error: decisionCheck.error, message: decisionCheck.message });
     }
+    const currentAppealSettings = await getAppealSettings(nomination.communityKey);
     const appealSettings = isNominee
-      ? { appealOpen: false, appealDeadline: null }
-      : await getAppealSettings(nomination.communityKey);
+      ? { ...currentAppealSettings, appealOpen: false, appealDeadline: null }
+      : currentAppealSettings;
     const updated = await RepresentativeNomination.findOneAndUpdate(
       { _id: nomination._id, status: "appointed" },
       {
@@ -785,7 +786,9 @@ router.post("/appeals/:id/review", requireRole("reviewer", "admin"), validateBod
     }
 
     const values = req.validatedBody;
-    const originalPolicy = await getActiveCommunityConfiguration(original.communityName.trim().toLocaleLowerCase());
+    const originalCommunityKey = original.communityName.trim().toLocaleLowerCase();
+    const originalPolicy = await getActiveCommunityConfiguration(originalCommunityKey);
+    const appealDecisionContext = await getAppealSettings(originalCommunityKey);
     const decisionCheck = validateDecisionMethod(originalPolicy, values.decisionMethod);
     if (!decisionCheck.valid) {
       return res.status(400).json({ error: decisionCheck.error, message: decisionCheck.message });
@@ -823,6 +826,7 @@ router.post("/appeals/:id/review", requireRole("reviewer", "admin"), validateBod
       affectedUserId: updated.submittedBy,
       decidedBy: req.user._id,
       decisionMethod: decisionCheck.method,
+      policyVersion: appealDecisionContext.policyVersion,
       appealOpen: false
     });
     await recordAudit({
