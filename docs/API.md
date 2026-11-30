@@ -1,4 +1,4 @@
-# API and browser integration (v0.3)
+# API and browser integration (v0.4)
 
 This is a development prototype. It stores account credentials and governance workflow metadata for a synthetic-only demonstration. It does not store or serve mental-health records.
 
@@ -95,3 +95,55 @@ The account must already exist. The helper refuses to run when \`NODE_ENV=produc
 - Production deployment hardening, backups, incident response, privacy/legal/ethics review, and independent penetration testing.
 
 Do not connect this service to real participants or health datasets.
+
+
+## Admin user management
+
+All endpoints below require an authenticated account with the \`admin\` role and no outstanding forced password change. A reviewer or member receives HTTP 403.
+
+- \`GET /api/admin/users?page=1&limit=25&q=name-or-email&role=member\` — paginated account directory. The optional role filter accepts \`member\`, \`reviewer\`, or \`admin\`. The response includes user ID, name, email, role, registration date, and whether a password change is required. Passwords and hashes are never returned.
+- \`POST /api/admin/users/:id/reset-password\` — resets a member or reviewer account.
+
+### Administrative password reset behaviour
+
+1. The API generates a random temporary password and stores only its bcrypt hash.
+2. All existing sessions for that account are invalidated through a session-version increment.
+3. The account is marked as requiring a password change.
+4. The temporary password is returned once in the authenticated admin response and is not written to the audit record.
+5. The user must sign in with the temporary password and set a new password before reaching the rest of the application.
+
+The administrator must deliver the temporary password through a verified private channel. The application does not send email because no mail provider is configured. The interface blocks self-reset and resets of other admin accounts; administrator recovery needs a separate, verified process.
+
+This is an administrative recovery feature, not self-service "forgot password". A production self-service flow requires verified email delivery, one-time expiring reset tokens stored as hashes, abuse controls, and appropriate notification.
+
+## Authentication throttling
+
+Registration and login have separate rate-limit counters. Only unsuccessful requests count towards the limit. Defaults are 50 failed attempts per route per 15 minutes in development and 10 in production.
+
+- \`AUTH_RATE_LIMIT_MAX\` sets the maximum failed attempts for each route.
+- \`AUTH_RATE_LIMIT_WINDOW_MS\` sets the time window in milliseconds.
+
+The limits are in-memory for this single-process prototype. Restarting the API clears the in-memory counters; a multi-instance production service should use a shared rate-limit store.
+
+## Local admin setup
+
+Create an account through the app, then promote that account in the local development database:
+
+\`\`\`bash
+ALLOW_LOCAL_ROLE_PROMOTION=true npm run promote:local-role -- admin@example.test admin
+\`\`\`
+
+Sign out and back in to refresh the role shown in the session. The role-promotion helper refuses to run when \`NODE_ENV=production\`.
+
+
+## Forgot-password recovery for local development
+
+If the only administrator has forgotten their password and cannot use the authenticated admin reset endpoint, use the local recovery helper from an interactive development Terminal:
+
+\`\`\`bash
+ALLOW_LOCAL_PASSWORD_RESET=true npm run reset:local-password -- "registered-email@example.com"
+\`\`\`
+
+The script connects to the database in \`MONGODB_URI\`, confirms the account email and an explicit \`RESET\` phrase, then prompts twice for a new password without echoing it to the terminal. It stores only a bcrypt hash, clears any forced-change flag, increments the session version to invalidate previous sessions, and leaves the account role unchanged.
+
+The command refuses to run when \`NODE_ENV=production\`, requires an explicit opt-in environment variable, and must be run directly in an interactive terminal. It does not expose a public HTTP endpoint. Verify the email address and database URI before running it. Never paste the password into a shell command or commit it to a file.

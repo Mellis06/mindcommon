@@ -4,7 +4,8 @@ const {
   registerSchema,
   consentSchema,
   accessRequestSchema,
-  reviewSchema
+  reviewSchema,
+  changePasswordSchema
 } = require("../server/validation/schemas");
 
 test("registration rejects short passwords", () => {
@@ -55,4 +56,25 @@ test("access request is restricted to synthetic-demo scope", () => {
 test("review decision requires a substantive note", () => {
   assert.equal(reviewSchema.safeParse({ status: "approved", reviewNote: "Reviewed against the current demo policy." }).success, true);
   assert.equal(reviewSchema.safeParse({ status: "approved", reviewNote: "OK" }).success, false);
+});
+
+
+test("password change requires a strong new password", () => {
+  assert.equal(changePasswordSchema.safeParse({
+    currentPassword: "temporary-password",
+    newPassword: "a-different-strong-password"
+  }).success, true);
+
+  assert.equal(changePasswordSchema.safeParse({
+    currentPassword: "temporary-password",
+    newPassword: "short"
+  }).success, false);
+});
+
+test("password change rejects unexpected fields", () => {
+  assert.equal(changePasswordSchema.safeParse({
+    currentPassword: "temporary-password",
+    newPassword: "a-different-strong-password",
+    role: "admin"
+  }).success, false);
 });

@@ -1,12 +1,12 @@
 const express = require("express");
 const ConsentRecord = require("../models/ConsentRecord");
-const { requireAuth } = require("../middleware/auth");
+const { requireAuth, requirePasswordUpdated } = require("../middleware/auth");
 const { validateBody } = require("../middleware/validate");
 const { consentSchema } = require("../validation/schemas");
 const { recordAudit } = require("../services/audit");
 
 const router = express.Router();
-router.use(requireAuth);
+router.use(requireAuth, requirePasswordUpdated);
 
 router.get("/me", async (req, res, next) => {
   try {

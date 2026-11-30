@@ -2,14 +2,20 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const { validateBody } = require("../middleware/validate");
-const { registerSchema, loginSchema } = require("../validation/schemas");
+const { registerSchema, loginSchema, changePasswordSchema } = require("../validation/schemas");
 const { requireAuth, setSessionCookie, clearSessionCookie } = require("../middleware/auth");
 const { recordAudit } = require("../services/audit");
 
 const router = express.Router();
 
 function publicUser(user) {
-  return { id: user._id, name: user.name, email: user.email, role: user.role };
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    mustChangePassword: Boolean(user.mustChangePassword)
+  };
 }
 
 router.post("/register", validateBody(registerSchema), async (req, res, next) => {
@@ -50,6 +56,41 @@ router.post("/login", validateBody(loginSchema), async (req, res, next) => {
       actorId: user._id,
       subjectId: user._id,
       action: "account.login",
+      resourceType: "user",
+      resourceId: user._id.toString()
+    });
+
+    setSessionCookie(res, user);
+    return res.json({ user: publicUser(user) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/change-password", requireAuth, validateBody(changePasswordSchema), async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.validatedBody;
+    const user = await User.findById(req.user._id).select("+passwordHash");
+    if (!user) return res.status(401).json({ error: "UNAUTHENTICATED", message: "The account is unavailable." });
+
+    const currentMatches = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!currentMatches) {
+      return res.status(400).json({ error: "CURRENT_PASSWORD_INVALID", message: "Your current password is incorrect." });
+    }
+    if (await bcrypt.compare(newPassword, user.passwordHash)) {
+      return res.status(400).json({ error: "PASSWORD_UNCHANGED", message: "Choose a new password different from the current one." });
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 12);
+    user.mustChangePassword = false;
+    user.passwordChangedAt = new Date();
+    user.sessionVersion = Number(user.sessionVersion || 0) + 1;
+    await user.save();
+
+    await recordAudit({
+      actorId: user._id,
+      subjectId: user._id,
+      action: "account.password_changed",
       resourceType: "user",
       resourceId: user._id.toString()
     });

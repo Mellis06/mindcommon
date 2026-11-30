@@ -24,6 +24,10 @@
     consents: [],
     requests: [],
     events: [],
+    adminUsers: [],
+    adminPagination: { page: 1, pages: 1, total: 0, limit: 25 },
+    adminSearch: "",
+    resetCredential: null,
     pendingConsents: new Set()
   };
 
@@ -311,21 +315,75 @@
       '<div class="status-line"><span>How will people be informed about incidents or changes?</span><span class="pill pending">To be co-designed</span></div></div>';
   }
 
+  function viewUsers() {
+    const rows = state.adminUsers.map(user => {
+      const isSelf = String(user.id) === String(state.user.id);
+      const resetAllowed = user.role !== "admin" && !isSelf;
+      return '<tr><td>' + escapeHtml(user.name) + '</td><td>' + escapeHtml(user.email) +
+        '</td><td>' + escapeHtml(user.role) + '</td><td>' + escapeHtml(formatDate(user.createdAt)) +
+        '</td><td>' + (user.mustChangePassword ? '<span class="pill pending">Change required</span>' : '<span class="pill approved">Active</span>') +
+        '</td><td>' + (resetAllowed
+          ? '<button class="btn danger" type="button" data-reset-user="' + escapeHtml(user.id) + '">Reset password</button>'
+          : '<span class="field-hint">' + (isSelf ? "Your account" : "Admin recovery restricted") + '</span>') +
+        '</td></tr>';
+    }).join("");
+
+    const credential = state.resetCredential
+      ? '<section class="panel reset-credential"><h3>Temporary password — shown once</h3><p>' + escapeHtml(state.resetCredential.notice) + '</p>' +
+        '<div class="temporary-password"><label for="temporary-password">Temporary password for ' + escapeHtml(state.resetCredential.email) + '</label>' +
+        '<input id="temporary-password" value="' + escapeHtml(state.resetCredential.password) + '" readonly>' +
+        '<button type="button" class="btn secondary" data-copy-reset>Copy password</button></div>' +
+        '<p class="field-hint">Send this temporary password to the account holder through a verified private channel. It is not emailed automatically and will not be displayed again after you leave or refresh this page.</p>' +
+        '<button type="button" class="btn secondary" data-clear-reset>Dismiss temporary password</button></section>'
+      : "";
+
+    return credential +
+      '<div class="section-head"><div><h2>Registered accounts</h2><p>Admin-only directory. Passwords and password hashes are never shown.</p></div><button type="button" class="btn secondary" data-action="refresh-users">Refresh</button></div>' +
+      '<section class="panel"><form id="users-search-form" class="search-form"><div><label for="users-search">Search by name or email</label><input id="users-search" name="q" maxlength="80" value="' + escapeHtml(state.adminSearch) + '" placeholder="Enter a name or email"></div><button class="btn" type="submit">Search users</button></form></section>' +
+      '<div class="table-wrap"><table><thead><tr><th>NAME</th><th>EMAIL</th><th>ROLE</th><th>REGISTERED</th><th>ACCOUNT STATUS</th><th>ACTION</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="6" class="empty">No registered accounts match this search.</td></tr>') +
+      '</tbody></table></div>' +
+      '<div class="pagination"><span>Showing ' + state.adminUsers.length + ' of ' + state.adminPagination.total + ' accounts · Page ' + state.adminPagination.page + ' of ' + state.adminPagination.pages + '</span>' +
+      '<div class="actions"><button class="btn secondary" type="button" data-users-page="' + Math.max(1, state.adminPagination.page - 1) + '"' + (state.adminPagination.page <= 1 ? ' disabled' : '') + '>Previous</button>' +
+      '<button class="btn secondary" type="button" data-users-page="' + Math.min(state.adminPagination.pages, state.adminPagination.page + 1) + '"' + (state.adminPagination.page >= state.adminPagination.pages ? ' disabled' : '') + '>Next</button></div></div>' +
+      '<div class="callout"><p>Administrative resets invalidate the account’s existing sessions, issue a temporary password once to the administrator, and require the user to choose a new password at their next sign-in. Self-service email reset is not configured because no email delivery provider is connected yet.</p></div>';
+  }
+
+  function viewChangePassword() {
+    return '<section class="auth-card password-change-card"><span class="eyebrow">ACCOUNT SECURITY</span><h2>Choose a new password</h2>' +
+      '<p class="auth-intro">An administrator reset your password. Set a new private password before using MINDCOMMON.</p>' +
+      '<div class="auth-warning"><strong>Required action</strong><p>Your temporary password should not be reused. Choose a new password of at least 12 characters.</p></div>' +
+      '<form id="password-change-form"><label for="current-password">Temporary or current password</label><input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required>' +
+      '<label for="new-password">New password</label><input id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>' +
+      '<label for="confirm-password">Confirm new password</label><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>' +
+      '<p class="field-hint">Use a unique password that you do not use for another account.</p><button class="btn auth-submit" type="submit">Save new password</button></form></section>';
+  }
+
   const views = {
     overview: { title: "Overview", render: viewOverview },
     consent: { title: "My consent", render: viewConsent },
     requests: { title: "Access requests", render: viewRequests },
     audit: { title: "Audit trail", render: viewAudit },
-    community: { title: "Community governance", render: viewCommunity }
+    community: { title: "Community governance", render: viewCommunity },
+    users: { title: "User management", render: viewUsers },
+    "change-password": { title: "Change password", render: viewChangePassword }
   };
 
   function render() {
     if (!state.user) return showAuth();
+    if (state.user.mustChangePassword) state.view = "change-password";
+    else if (state.view === "change-password") state.view = "overview";
+    if (state.view === "users" && state.user.role !== "admin") state.view = "overview";
     if (!views[state.view]) state.view = "overview";
+
     $("#app-shell").hidden = false;
     $("#auth-shell").hidden = true;
     $("#page-title").textContent = views[state.view].title;
-    $$(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === state.view));
+    $$(".nav-item").forEach(button => {
+      const adminOnly = button.dataset.role === "admin";
+      button.hidden = state.user.mustChangePassword || (adminOnly && state.user.role !== "admin");
+      button.classList.toggle("active", button.dataset.view === state.view);
+    });
     $("#view").innerHTML = views[state.view].render();
     showAppHeader();
   }
@@ -336,6 +394,8 @@
       state.consents = [];
       state.requests = [];
       state.events = [];
+      state.adminUsers = [];
+      state.resetCredential = null;
       state.authMode = "login";
       showAuth();
       flash(error.message, "error");
@@ -355,10 +415,12 @@
     try {
       const response = await api("/auth/" + mode, { method: "POST", body });
       state.user = response.user;
-      state.view = "overview";
-      await loadData();
+      state.view = state.user.mustChangePassword ? "change-password" : "overview";
+      if (!state.user.mustChangePassword) await loadData();
       showApp();
-      flash(mode === "register" ? "Your demo account has been created." : "You are signed in.");
+      flash(state.user.mustChangePassword
+        ? "Please choose a new password to continue."
+        : (mode === "register" ? "Your demo account has been created." : "You are signed in."));
     } catch (error) {
       handleApiError(error);
     } finally {
@@ -443,6 +505,67 @@
     }
   }
 
+  async function loadAdminUsers(page) {
+    const currentPage = page || 1;
+    const query = new URLSearchParams({
+      page: String(currentPage),
+      limit: String(state.adminPagination.limit || 25),
+      q: state.adminSearch
+    });
+    const response = await api("/admin/users?" + query.toString());
+    state.adminUsers = Array.isArray(response.users) ? response.users : [];
+    state.adminPagination = response.pagination || state.adminPagination;
+  }
+
+  async function resetAccountPassword(userId) {
+    if (!window.confirm("Reset this account's password? Existing sessions will be signed out and the user must set a new password.")) return;
+    try {
+      const response = await api("/admin/users/" + encodeURIComponent(userId) + "/reset-password", { method: "POST" });
+      state.resetCredential = {
+        email: response.user.email,
+        password: response.temporaryPassword,
+        notice: response.notice
+      };
+      await loadAdminUsers(state.adminPagination.page);
+      render();
+      flash("Temporary password generated. Copy it now and deliver it privately to the user.");
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  async function submitPasswordChange(form) {
+    const values = new FormData(form);
+    const currentPassword = values.get("currentPassword");
+    const newPassword = values.get("newPassword");
+    const confirmPassword = values.get("confirmPassword");
+    if (newPassword !== confirmPassword) {
+      flash("The new password and confirmation do not match.", "error");
+      return;
+    }
+    if (newPassword.length < 12) {
+      flash("The new password must contain at least 12 characters.", "error");
+      return;
+    }
+
+    setBusy(form, true);
+    try {
+      const response = await api("/auth/change-password", {
+        method: "POST",
+        body: { currentPassword, newPassword }
+      });
+      state.user = response.user;
+      state.view = "overview";
+      await loadData();
+      showApp();
+      flash("Your password has been changed successfully.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
   async function signOut() {
     try {
       await api("/auth/logout", { method: "POST" });
@@ -453,6 +576,8 @@
     state.consents = [];
     state.requests = [];
     state.events = [];
+    state.adminUsers = [];
+    state.resetCredential = null;
     state.view = "overview";
     state.authMode = "login";
     showAuth();
@@ -469,8 +594,19 @@
 
     const nav = event.target.closest("[data-view]");
     if (nav && state.user) {
-      state.view = nav.dataset.view;
-      render();
+      if (nav.dataset.view !== "users") state.resetCredential = null;
+      if (nav.dataset.view === "users" && state.user.role === "admin") {
+        try {
+          state.view = "users";
+          await loadAdminUsers(1);
+          render();
+        } catch (error) {
+          handleApiError(error);
+        }
+      } else {
+        state.view = nav.dataset.view;
+        render();
+      }
       return;
     }
 
@@ -487,7 +623,57 @@
       return;
     }
 
+    const resetButton = event.target.closest("[data-reset-user]");
+    if (resetButton && state.user?.role === "admin") {
+      await resetAccountPassword(resetButton.dataset.resetUser);
+      return;
+    }
+
+    const pageButton = event.target.closest("[data-users-page]");
+    if (pageButton && state.user?.role === "admin") {
+      try {
+        await loadAdminUsers(Number(pageButton.dataset.usersPage));
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
+    const clearReset = event.target.closest("[data-clear-reset]");
+    if (clearReset) {
+      state.resetCredential = null;
+      render();
+      return;
+    }
+
+    const copyReset = event.target.closest("[data-copy-reset]");
+    if (copyReset && state.resetCredential) {
+      try {
+        await navigator.clipboard.writeText(state.resetCredential.password);
+        flash("Temporary password copied. Deliver it to the user privately.");
+      } catch (error) {
+        const field = $("#temporary-password");
+        if (field) {
+          field.focus();
+          field.select();
+        }
+        flash("Select the temporary password field and copy it manually.", "error");
+      }
+      return;
+    }
+
     const action = event.target.closest("[data-action]");
+    if (action && action.dataset.action === "refresh-users" && state.user?.role === "admin") {
+      try {
+        await loadAdminUsers(state.adminPagination.page);
+        render();
+        flash("Registered accounts refreshed.");
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
     if (action && action.dataset.action === "refresh") await refreshData();
   });
 
@@ -498,7 +684,16 @@
 
     if (form.id === "auth-form") await submitAuth(form);
     else if (form.id === "request-form") await submitRequest(form);
-    else if (form.matches("[data-review-id]")) await submitReview(form, event.submitter);
+    else if (form.id === "password-change-form") await submitPasswordChange(form);
+    else if (form.id === "users-search-form" && state.user?.role === "admin") {
+      state.adminSearch = String(new FormData(form).get("q") || "").trim();
+      try {
+        await loadAdminUsers(1);
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+    } else if (form.matches("[data-review-id]")) await submitReview(form, event.submitter);
   });
 
   $("#signout-button").addEventListener("click", signOut);
@@ -515,7 +710,8 @@
     try {
       const response = await api("/auth/me");
       state.user = response.user;
-      await loadData();
+      if (!state.user.mustChangePassword) await loadData();
+      state.view = state.user.mustChangePassword ? "change-password" : "overview";
       showApp();
     } catch (error) {
       showAuth();

@@ -34,7 +34,7 @@ function cookieOptions() {
 
 function setSessionCookie(res, user) {
   const token = jwt.sign(
-    { sub: user._id.toString() },
+    { sub: user._id.toString(), sv: Number(user.sessionVersion || 0) },
     getJwtSecret(),
     {
       expiresIn: process.env.JWT_EXPIRES_IN || "1h",
@@ -64,9 +64,14 @@ async function requireAuth(req, res, next) {
       issuer: "mindcommon-api",
       audience: "mindcommon-client"
     });
-    // Always read the current role from the database, not from client-controlled state or stale token claims.
-    const user = await User.findById(payload.sub).select("_id name email role");
+    // Roles and session version are always read from the database, not trusted from the browser.
+    const user = await User.findById(payload.sub)
+      .select("_id name email role mustChangePassword sessionVersion");
     if (!user) return res.status(401).json({ error: "UNAUTHENTICATED", message: "The account is unavailable." });
+
+    if (Number(payload.sv || 0) !== Number(user.sessionVersion || 0)) {
+      return res.status(401).json({ error: "SESSION_REVOKED", message: "Your session has been revoked. Please sign in again." });
+    }
 
     req.user = user;
     next();
@@ -76,6 +81,16 @@ async function requireAuth(req, res, next) {
     }
     next(error);
   }
+}
+
+function requirePasswordUpdated(req, res, next) {
+  if (req.user?.mustChangePassword && req.path !== "/change-password") {
+    return res.status(403).json({
+      error: "PASSWORD_CHANGE_REQUIRED",
+      message: "Your password was reset by an administrator. Change it before using the application."
+    });
+  }
+  next();
 }
 
 function requireRole(...roles) {
@@ -89,6 +104,7 @@ function requireRole(...roles) {
 
 module.exports = {
   requireAuth,
+  requirePasswordUpdated,
   requireRole,
   setSessionCookie,
   clearSessionCookie,

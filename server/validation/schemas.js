@@ -13,6 +13,11 @@ const loginSchema = z.object({
   password: z.string().min(1).max(128)
 }).strict();
 
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(12).max(128)
+}).strict();
+
 const consentSchema = z.object({
   purpose: z.enum(purposes),
   status: z.enum(["granted", "withdrawn"]),
@@ -36,6 +41,7 @@ module.exports = {
   purposes,
   registerSchema,
   loginSchema,
+  changePasswordSchema,
   consentSchema,
   accessRequestSchema,
   reviewSchema
