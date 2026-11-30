@@ -201,7 +201,13 @@ const communityPolicyConfigurationSchema = z.object({
     attendanceRecordRequired: z.boolean(),
     resolutionsRequireAgendaItem: z.boolean(),
     minimumMeetingNoticeHours: z.number().int().min(0).max(720).nullable()
-  }).strict()
+  }).strict().default({
+    agendaRequired: true,
+    minutesRequired: true,
+    attendanceRecordRequired: true,
+    resolutionsRequireAgendaItem: true,
+    minimumMeetingNoticeHours: 24
+  })
 }).strict();
 
 const communityPolicyProposalSchema = z.object({
