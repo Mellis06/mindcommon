@@ -596,3 +596,21 @@ test("policy rejection requires an internal note and a public explanation", () =
     publicSummary: "Rejected"
   }).success, false);
 });
+
+
+test("community policy decision methods reject methods outside the active configuration", () => {
+  const { validateDecisionMethod } = require("../server/services/communityPolicy");
+  const configuration = {
+    decisionMaking: { allowedMethods: ["consensus", "deliberation"] }
+  };
+  assert.equal(validateDecisionMethod(configuration, "consensus").valid, true);
+  assert.equal(validateDecisionMethod(configuration, "election").valid, false);
+  assert.equal(validateDecisionMethod(null, "other").valid, true);
+});
+
+test("community policy term duration calculation uses completed calendar months", () => {
+  const { termDurationInMonths } = require("../server/services/communityPolicy");
+  assert.equal(termDurationInMonths("2027-01-15T00:00:00.000Z", "2028-01-15T00:00:00.000Z"), 12);
+  assert.equal(termDurationInMonths("2027-01-15T00:00:00.000Z", "2027-07-14T00:00:00.000Z"), 5);
+  assert.equal(termDurationInMonths("2027-01-15T00:00:00.000Z", "2027-07-15T00:00:00.000Z"), 6);
+});
