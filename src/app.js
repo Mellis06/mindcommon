@@ -25,6 +25,11 @@
     requests: [],
     events: [],
     governanceProposals: [],
+    memberships: [],
+    nominations: [],
+    conflictDeclarations: [],
+    governanceDecisions: [],
+    governanceAppeals: [],
     adminUsers: [],
     adminPagination: { page: 1, pages: 1, total: 0, limit: 25 },
     adminSearch: "",
@@ -165,16 +170,26 @@
       api("/consents/me"),
       api("/access-requests"),
       api("/audit-events/me"),
-      api("/governance/proposals?status=all&limit=100")
+      api("/governance/proposals?status=all&limit=100"),
+      api("/representation/memberships"),
+      api("/representation/nominations"),
+      api("/representation/conflicts"),
+      api("/representation/decisions"),
+      api("/representation/appeals")
     ]);
     state.consents = Array.isArray(results[0] && results[0].records) ? results[0].records : [];
     state.requests = Array.isArray(results[1] && results[1].requests) ? results[1].requests : [];
     state.events = Array.isArray(results[2] && results[2].events) ? results[2].events : [];
     state.governanceProposals = Array.isArray(results[3] && results[3].proposals) ? results[3].proposals : [];
+    state.memberships = Array.isArray(results[4] && results[4].memberships) ? results[4].memberships : [];
+    state.nominations = Array.isArray(results[5] && results[5].nominations) ? results[5].nominations : [];
+    state.conflictDeclarations = Array.isArray(results[6] && results[6].disclosures) ? results[6].disclosures : [];
+    state.governanceDecisions = Array.isArray(results[7] && results[7].decisions) ? results[7].decisions : [];
+    state.governanceAppeals = Array.isArray(results[8] && results[8].appeals) ? results[8].appeals : [];
   }
 
   function statusPill(status) {
-    const styles = { granted: "approved", withdrawn: "revoked", pending: "pending", approved: "approved", rejected: "revoked" };
+    const styles = { granted: "approved", active: "approved", appointed: "approved", cleared: "approved", "mitigation-agreed": "approved", upheld: "approved", withdrawn: "revoked", left: "revoked", rejected: "revoked", "not-appointed": "revoked", dismissed: "revoked", "recusal-required": "revoked", pending: "pending", submitted: "pending", open: "pending", closed: "revoked", varied: "pending", "under-review": "pending" };
     return '<span class="pill ' + (styles[status] || "") + '">' + escapeHtml(status) + '</span>';
   }
 
