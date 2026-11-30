@@ -82,7 +82,7 @@ const researchProposalSchema = new mongoose.Schema({
   policyVersion: { type: Number, min: 0, default: 0, required: true },
   status: {
     type: String,
-    enum: ["submitted", "community-approved", "ethics-cleared", "access-approved", "active", "rejected", "withdrawn", "suspended", "expired"],
+    enum: ["submitted", "community-approved", "ethics-cleared", "access-approved", "active", "rejected", "withdrawn", "suspended", "revoked", "expired"],
     default: "submitted",
     required: true,
     index: true
