@@ -191,7 +191,8 @@ function publicAccessRequest(request, protocol, options = {}) {
     expiresAt: request.expiresAt || null,
     publicReviewSummary: request.publicReviewSummary || "",
     reviewNote: (isMine || moderator) ? request.reviewNote : undefined,
-    isMine
+    isMine,
+    submittedAt: request.createdAt
   };
 }
 
