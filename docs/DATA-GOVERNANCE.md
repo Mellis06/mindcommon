@@ -40,3 +40,32 @@ Collect the minimum information needed for an agreed purpose. Establish retentio
 ## Incident accountability
 
 A future operating model should define incident reporting, response roles, notification decisions, support for affected people, evidence preservation, and post-incident community accountability.
+
+
+## Research and secondary data use
+
+A research proposal should identify a specific purpose, questions, methods, organisation, outputs, data categories, retention limit, review pathway and safeguards. A broad future-use statement is not an adequate substitute.
+
+### Community review
+
+Research protocols are visible to active members of the relevant community while pending. Members can record support, concerns, questions or suggestions. A separate authorised reviewer who is also an active member must record a decision and public rationale. The prototype records this process; it does not prove that the reviewer represents the whole community or that the community decision was legitimate.
+
+### Protocol-specific participant choice
+
+A protocol approval does not automatically enrol participants. Each active member must make a separate, affirmative choice for an approved protocol version and selected categories. A later withdrawal is recorded as a new event and is excluded from subsequent consent eligibility calculations.
+
+The application does not establish a legally sufficient consent process, confirm comprehension, support translated notices, or determine capacity. These matters require co-design and appropriate external review.
+
+### Access approval
+
+An access request is limited to categories in the approved protocol and only the synthetic-demo scope. Approval is time-limited, has a recorded consent-count snapshot, and can be revoked. A current category-specific consent check is repeated before review and before each usage declaration.
+
+The v0.9 API does not retrieve, export, or deliver participant data. An approved request is a governance authorisation record only. A future production release would need a separate, independently reviewed enforcement layer connected to the actual data environment.
+
+### Ethics and benefit-sharing
+
+Applicant-reported ethics positions and references are not independently verified. MINDCOMMON's community approval is not ethics approval. Benefit commitments and progress reports create accountability records, but a "reported delivered" status is not an independent verification of delivery.
+
+### Retention, withdrawal and outputs
+
+The protocol records an intended retention period, and access authorisations cannot exceed the protocol or community-policy maximum. The prototype does not automatically delete an external dataset, derived dataset, or previously exported result. Before a real-data pilot, a controller-led retention schedule, withdrawal propagation plan, output review process and incident response procedure must be agreed and tested.
