@@ -12,6 +12,7 @@ const governanceRoutes = require("./routes/governance");
 const representationRoutes = require("./routes/representation");
 const communityPolicyRoutes = require("./routes/communityPolicies");
 const operationsRoutes = require("./routes/operations");
+const researchRoutes = require("./routes/research");
 const { getJwtSecret } = require("./middleware/auth");
 
 function createApp() {
@@ -79,6 +80,7 @@ function createApp() {
   app.use("/api/representation", representationRoutes);
   app.use("/api/community-policies", communityPolicyRoutes);
   app.use("/api/operations", operationsRoutes);
+  app.use("/api/research", researchRoutes);
 
   app.use((req, res) => {
     res.status(404).json({ error: "NOT_FOUND", message: "API route not found." });
