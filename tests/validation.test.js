@@ -213,6 +213,10 @@ test("representative term dates are optional and checked for chronological order
     termStart: "2027-12-31",
     termEnd: "2027-01-01"
   }).success, false);
+  assert.equal(nominationDecisionSchema.safeParse({
+    ...base,
+    termStart: "2027-02-30"
+  }).success, false);
 });
 
 test("representative resignation and term ending require public and internal reasons", () => {
