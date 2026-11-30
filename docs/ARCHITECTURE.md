@@ -44,3 +44,16 @@ A future design should assess whether identity information can be kept separatel
 - No AI diagnosis, triage, treatment recommendation, or clinical decision support.
 - No production deployment before governance, legal, ethics, privacy, and security review.
 - Community and host approval are prerequisites to any proposed field pilot.
+
+
+## Community governance deliberation module
+
+The governance module separates three concepts:
+
+1. **Proposal:** a policy question or safeguard raised by a signed-in member. It is visible to authenticated members and begins open for feedback.
+2. **Response:** one current structured contribution per account and proposal. Responses can be revised while the proposal is open. All members see aggregate counts and their own contribution; reviewers/admins can inspect anonymous comment text.
+3. **Moderation:** reviewers/admins can close or reopen a discussion with a written reason. The status change and reason are retained in moderation history and the audit trail.
+
+This is a deliberation record, not a voting or consent mechanism. Aggregate counts are descriptive only. No proposal status automatically changes a consent record, grants data access, authorises research, or binds a community.
+
+Contributor identity is not included in the individual feedback response returned to reviewers/admins. The database still retains the account reference for uniqueness, moderation integrity, and abuse investigation. This prototype does not yet implement reporting, appeals, moderator assignment, conflict declarations, or a community-defined representative-selection process.

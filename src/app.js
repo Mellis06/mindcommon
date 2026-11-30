@@ -24,6 +24,7 @@
     consents: [],
     requests: [],
     events: [],
+    governanceProposals: [],
     adminUsers: [],
     adminPagination: { page: 1, pages: 1, total: 0, limit: 25 },
     adminSearch: "",
@@ -163,11 +164,13 @@
     const results = await Promise.all([
       api("/consents/me"),
       api("/access-requests"),
-      api("/audit-events/me")
+      api("/audit-events/me"),
+      api("/governance/proposals?status=all&limit=100")
     ]);
     state.consents = Array.isArray(results[0] && results[0].records) ? results[0].records : [];
     state.requests = Array.isArray(results[1] && results[1].requests) ? results[1].requests : [];
     state.events = Array.isArray(results[2] && results[2].events) ? results[2].events : [];
+    state.governanceProposals = Array.isArray(results[3] && results[3].proposals) ? results[3].proposals : [];
   }
 
   function statusPill(status) {
@@ -304,15 +307,84 @@
   }
 
   function viewCommunity() {
-    return '<div class="grid">' +
-      '<article class="panel"><h3>Community representation</h3><p>People with lived experience and affected communities should help define acceptable uses, safeguards, and accountability arrangements.</p></article>' +
-      '<article class="panel"><h3>Research and secondary use</h3><p>New purposes should be explained and reviewed. Access should not be assumed simply because information was collected for another programme.</p></article>' +
-      '<article class="panel"><h3>Benefit-sharing</h3><p>Communities should be able to ask who benefits from research or AI use and how benefits, capacity, or findings return to them.</p></article></div>' +
-      '<div class="section-head"><div><h2>Questions for co-design</h2><p>These questions are prompts for community workshops, not predetermined governance rules.</p></div></div>' +
-      '<div class="panel"><div class="status-line"><span>Who should participate in decisions about data use?</span><span class="pill pending">To be co-designed</span></div>' +
-      '<div class="status-line"><span>How can people challenge or appeal an access decision?</span><span class="pill pending">To be co-designed</span></div>' +
-      '<div class="status-line"><span>What benefits should return to participating communities?</span><span class="pill pending">To be co-designed</span></div>' +
-      '<div class="status-line"><span>How will people be informed about incidents or changes?</span><span class="pill pending">To be co-designed</span></div></div>';
+    const categoryLabels = {
+      "data-use": "Data use and sharing",
+      consent: "Consent and participant choice",
+      "community-representation": "Community representation",
+      "benefit-sharing": "Benefit-sharing",
+      transparency: "Transparency and accountability",
+      safeguarding: "Safeguarding and complaints",
+      other: "Other governance issue"
+    };
+    const stanceLabels = {
+      support: "Support",
+      concern: "Concern",
+      question: "Question",
+      suggestion: "Suggestion"
+    };
+
+    const cards = state.governanceProposals.map(proposal => {
+      const counts = proposal.responseSummary || {};
+      const myResponse = proposal.myResponse;
+      const moderationHistory = Array.isArray(proposal.moderationHistory) ? proposal.moderationHistory : [];
+      const summary = ["support", "concern", "question", "suggestion"].map(key =>
+        '<span class="feedback-count"><strong>' + Number(counts[key] || 0) + '</strong> ' + stanceLabels[key] + '</span>'
+      ).join("");
+      const responseForm = proposal.status === "open"
+        ? '<form class="governance-response-form" data-governance-response="' + escapeHtml(proposal.id) + '">' +
+          '<div class="response-form-heading"><strong>' + (myResponse ? "Update your feedback" : "Add your perspective") + '</strong><span class="field-hint">One current response per account</span></div>' +
+          '<label for="stance-' + escapeHtml(proposal.id) + '">Your response</label><select id="stance-' + escapeHtml(proposal.id) + '" name="stance" required>' +
+          Object.keys(stanceLabels).map(key => '<option value="' + key + '"' + (myResponse && myResponse.stance === key ? " selected" : "") + '>' + stanceLabels[key] + '</option>').join("") +
+          '</select><label for="comment-' + escapeHtml(proposal.id) + '">Your comment</label><textarea id="comment-' + escapeHtml(proposal.id) + '" name="comment" rows="3" minlength="10" maxlength="800" required placeholder="Share a specific concern, question, or suggestion. Do not include personal or health information.">' +
+          escapeHtml(myResponse ? myResponse.comment : "") + '</textarea><button class="btn" type="submit">' +
+          (myResponse ? "Update feedback" : "Submit feedback") + '</button></form>'
+        : '<div class="closed-discussion">This discussion is closed. New feedback is no longer accepted.</div>';
+
+      const moderationForm = ["reviewer", "admin"].includes(state.user.role)
+        ? '<form class="governance-moderation-form" data-governance-moderation="' + escapeHtml(proposal.id) + '" data-next-status="' + (proposal.status === "open" ? "closed" : "open") + '">' +
+          '<label for="moderation-note-' + escapeHtml(proposal.id) + '">' + (proposal.status === "open" ? "Closure summary / next steps" : "Reason for reopening") + '</label>' +
+          '<textarea id="moderation-note-' + escapeHtml(proposal.id) + '" name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record why this governance status is changing."></textarea>' +
+          '<button class="btn secondary" type="submit">' + (proposal.status === "open" ? "Close discussion" : "Reopen discussion") + '</button></form>'
+        : "";
+
+      const moderationNotes = moderationHistory.length
+        ? '<div class="moderation-history"><strong>Moderation history</strong>' + moderationHistory.map(entry =>
+            '<p><span class="pill ' + (entry.status === "closed" ? "revoked" : "approved") + '">' + escapeHtml(entry.status) +
+            '</span> ' + escapeHtml(formatDate(entry.createdAt)) + ' — ' + escapeHtml(entry.note) + '</p>'
+          ).join("") + '</div>'
+        : "";
+
+      const moderatorFeedback = Array.isArray(proposal.moderatedFeedback) && ["reviewer", "admin"].includes(state.user.role)
+        ? '<details class="moderator-feedback"><summary>Private reviewer view: individual anonymous feedback (' + proposal.moderatedFeedback.length + ')</summary>' +
+          (proposal.moderatedFeedback.length
+            ? proposal.moderatedFeedback.map(item => '<article class="anonymous-feedback"><span class="pill">' + escapeHtml(stanceLabels[item.stance] || item.stance) +
+              '</span><p>' + escapeHtml(item.comment) + '</p><small>' + escapeHtml(formatDate(item.createdAt)) + '</small></article>').join("")
+            : '<p class="field-hint">No written feedback has been submitted yet.</p>') + '</details>'
+        : "";
+
+      return '<article class="governance-card"><div class="governance-card-head"><div><span class="eyebrow">' +
+        escapeHtml(categoryLabels[proposal.category] || proposal.category) + '</span><h3>' + escapeHtml(proposal.title) +
+        '</h3><small>Raised ' + escapeHtml(formatDate(proposal.createdAt)) + (proposal.createdByMe ? ' · You raised this' : '') +
+        '</small></div>' + statusPill(proposal.status) + '</div><p class="governance-description">' + escapeHtml(proposal.description) +
+        '</p><div class="feedback-summary"><strong>Community feedback summary</strong><div class="feedback-counts">' + summary +
+        '<span class="feedback-total">' + Number(counts.total || 0) + ' responses</span></div></div>' +
+        (myResponse ? '<p class="your-feedback-note">Your current response: <strong>' + escapeHtml(stanceLabels[myResponse.stance] || myResponse.stance) +
+          '</strong> · Updated ' + escapeHtml(formatDate(myResponse.updatedAt)) + '</p>' : '') +
+        responseForm + moderationNotes + moderationForm + moderatorFeedback + '</article>';
+    }).join("");
+
+    return '<div class="governance-disclaimer"><strong>Participation is not a vote or consent.</strong><p>These responses record perspectives for deliberation. Counts are descriptive only: they do not establish community-wide agreement, participant consent, research approval, or authorisation to use data. Do not post personal, identifying, or health information.</p></div>' +
+      '<div class="section-head"><div><h2>Raise a governance proposal</h2><p>Suggest a policy question or community safeguard for structured discussion.</p></div><button type="button" class="btn secondary" data-action="refresh">Refresh discussions</button></div>' +
+      '<section class="panel"><form id="governance-proposal-form" class="form-grid">' +
+      '<div class="span-2"><label for="proposal-title">Proposal title</label><input id="proposal-title" name="title" minlength="10" maxlength="120" required placeholder="A clear, specific governance question"></div>' +
+      '<div><label for="proposal-category">Topic</label><select id="proposal-category" name="category" required>' +
+      Object.keys(categoryLabels).map(key => '<option value="' + key + '">' + categoryLabels[key] + '</option>').join("") +
+      '</select></div><div><label>Discussion status</label><input value="Open for community feedback" disabled></div>' +
+      '<div class="span-2"><label for="proposal-description">What should the community consider?</label><textarea id="proposal-description" name="description" rows="4" minlength="40" maxlength="2000" required placeholder="Describe the question, why it matters, and what decision or safeguard needs discussion. Do not include personal or health information."></textarea></div>' +
+      '<div class="span-2 form-footer"><p class="field-hint">Your proposal will be visible to signed-in MINDCOMMON users. Avoid naming individuals or sharing private case details.</p><button class="btn" type="submit">Publish proposal</button></div>' +
+      '</form></section>' +
+      '<div class="section-head"><div><h2>Community discussions</h2><p>' + state.governanceProposals.length + ' proposal(s) currently recorded. Members see response totals and their own feedback; individual comments are visible only to reviewers and admins.</p></div></div>' +
+      (cards || '<div class="panel empty-panel">No community proposals yet. Start the first discussion using the form above.</div>');
   }
 
   function viewUsers() {
@@ -443,6 +515,72 @@
       await loadData();
       render();
       flash("Your synthetic-data use proposal has been submitted.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitGovernanceProposal(form) {
+    const values = new FormData(form);
+    const body = {
+      title: values.get("title"),
+      category: values.get("category"),
+      description: values.get("description")
+    };
+    setBusy(form, true);
+    try {
+      await api("/governance/proposals", { method: "POST", body });
+      await loadData();
+      state.view = "community";
+      render();
+      flash("Your governance proposal is open for community feedback.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitGovernanceResponse(form) {
+    const values = new FormData(form);
+    const proposalId = form.dataset.governanceResponse;
+    const body = {
+      stance: values.get("stance"),
+      comment: values.get("comment")
+    };
+    setBusy(form, true);
+    try {
+      await api("/governance/proposals/" + encodeURIComponent(proposalId) + "/responses", {
+        method: "POST",
+        body
+      });
+      await loadData();
+      render();
+      flash("Your feedback has been saved. You may revise it while the discussion remains open.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitGovernanceModeration(form) {
+    const proposalId = form.dataset.governanceModeration;
+    const body = {
+      status: form.dataset.nextStatus,
+      note: new FormData(form).get("note")
+    };
+    setBusy(form, true);
+    try {
+      await api("/governance/proposals/" + encodeURIComponent(proposalId) + "/moderate", {
+        method: "POST",
+        body
+      });
+      await loadData();
+      render();
+      flash(body.status === "closed" ? "The discussion has been closed." : "The discussion has been reopened.");
     } catch (error) {
       handleApiError(error);
     } finally {
@@ -684,6 +822,9 @@
 
     if (form.id === "auth-form") await submitAuth(form);
     else if (form.id === "request-form") await submitRequest(form);
+    else if (form.id === "governance-proposal-form") await submitGovernanceProposal(form);
+    else if (form.matches("[data-governance-response]")) await submitGovernanceResponse(form);
+    else if (form.matches("[data-governance-moderation]")) await submitGovernanceModeration(form);
     else if (form.id === "password-change-form") await submitPasswordChange(form);
     else if (form.id === "users-search-form" && state.user?.role === "admin") {
       state.adminSearch = String(new FormData(form).get("q") || "").trim();

@@ -37,6 +37,30 @@ const reviewSchema = z.object({
   reviewNote: z.string().trim().min(10).max(500)
 }).strict();
 
+const governanceProposalSchema = z.object({
+  title: z.string().trim().min(10).max(120),
+  category: z.enum([
+    "data-use",
+    "consent",
+    "community-representation",
+    "benefit-sharing",
+    "transparency",
+    "safeguarding",
+    "other"
+  ]),
+  description: z.string().trim().min(40).max(2000)
+}).strict();
+
+const governanceResponseSchema = z.object({
+  stance: z.enum(["support", "concern", "question", "suggestion"]),
+  comment: z.string().trim().min(10).max(800)
+}).strict();
+
+const governanceModerationSchema = z.object({
+  status: z.enum(["open", "closed"]),
+  note: z.string().trim().min(20).max(600)
+}).strict();
+
 module.exports = {
   purposes,
   registerSchema,
@@ -44,5 +68,8 @@ module.exports = {
   changePasswordSchema,
   consentSchema,
   accessRequestSchema,
-  reviewSchema
+  reviewSchema,
+  governanceProposalSchema,
+  governanceResponseSchema,
+  governanceModerationSchema
 };

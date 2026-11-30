@@ -78,3 +78,42 @@ test("password change rejects unexpected fields", () => {
     role: "admin"
   }).success, false);
 });
+
+
+test("community governance proposal requires a meaningful title and description", () => {
+  const { governanceProposalSchema } = require("../server/validation/schemas");
+  assert.equal(governanceProposalSchema.safeParse({
+    title: "Improve community oversight",
+    category: "community-representation",
+    description: "Community members should help review proposed secondary uses and publish a clear record of the decisions."
+  }).success, true);
+  assert.equal(governanceProposalSchema.safeParse({
+    title: "Short",
+    category: "community-representation",
+    description: "Too short"
+  }).success, false);
+});
+
+test("community feedback supports structured, non-binding response types", () => {
+  const { governanceResponseSchema } = require("../server/validation/schemas");
+  assert.equal(governanceResponseSchema.safeParse({
+    stance: "concern",
+    comment: "The process needs a public explanation of how conflicts are handled."
+  }).success, true);
+  assert.equal(governanceResponseSchema.safeParse({
+    stance: "vote",
+    comment: "I approve this policy proposal."
+  }).success, false);
+});
+
+test("community moderation requires an explanatory note", () => {
+  const { governanceModerationSchema } = require("../server/validation/schemas");
+  assert.equal(governanceModerationSchema.safeParse({
+    status: "closed",
+    note: "Discussion closed after the response period and summary review."
+  }).success, true);
+  assert.equal(governanceModerationSchema.safeParse({
+    status: "closed",
+    note: "Closed"
+  }).success, false);
+});

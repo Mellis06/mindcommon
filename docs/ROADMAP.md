@@ -13,7 +13,8 @@ The roadmap is provisional and should be revised through community and prospecti
 
 - [ ] Map stakeholders, power relationships, risks, and intended beneficiaries.
 - [ ] Co-design consent language and governance procedures.
-- [ ] Define access-request roles, appeal process, and community oversight.
+- [x] Implement an initial member proposal and structured feedback workflow with reviewer/admin moderation.
+- [ ] Define community representation, appeals, moderation standards, and benefit-sharing rules with affected communities.
 - [ ] Agree measurable outcomes and safe evaluation methods.
 - [ ] Confirm any host or community partnership in writing before describing it as established.
 
@@ -25,7 +26,7 @@ The roadmap is provisional and should be revised through community and prospecti
 - [x] Implement participant-submitted access proposals and reviewer decisions.
 - [x] Add initial server-side audit event recording.
 - [x] Restrict proposals to synthetic-demo scope; no participant health-data retrieval or export endpoint.
-- [x] Connect browser registration, login, consent, proposal, review, and audit screens to the API.
+- [x] Connect browser registration, login, consent, access-request, review, audit, and initial community-governance screens to the API.
 - [x] Add baseline validation tests, syntax checks, and GitHub Actions CI.
 - [ ] Add MongoDB integration tests, OpenAPI specification, and a formal policy-enforcement design.
 - [ ] Complete independent code, privacy, and security review before any pilot.
