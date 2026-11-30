@@ -1477,6 +1477,11 @@
             Number(counts.question) + ' questions · ' + Number(counts.suggestion) + ' suggestions · ' +
             Number(feedbackTotal) + ' responses</p>' +
             (feedback.myFeedback ? '<p class="field-hint">Your current response: ' + escapeHtml(feedback.myFeedback.stance) + ' · ' + escapeHtml(formatDate(feedback.myFeedback.updatedAt)) + '</p>' : '') +
+            (moderator && Array.isArray(feedback.feedback) && feedback.feedback.length
+              ? '<details class="research-details"><summary>Individual community comments for reviewer consideration (' + feedback.feedback.length + ')</summary>' +
+                feedback.feedback.map(item => '<article class="research-feedback-comment"><strong>' + escapeHtml(item.memberName) + ' · ' + escapeHtml(item.stance) + '</strong><p>' + escapeHtml(item.comment) + '</p><small>' + escapeHtml(formatDate(item.updatedAt)) + '</small></article>').join("") +
+                '</details>'
+              : '') +
             '<form class="research-inline-form" data-research-feedback="' + escapeHtml(protocol.id) + '">' +
             '<label>Your perspective</label><select name="stance"><option value="support">Support</option><option value="concern">Concern</option><option value="question">Question</option><option value="suggestion">Suggestion</option></select>' +
             '<label>Comment</label><textarea name="comment" rows="2" minlength="10" maxlength="800" required placeholder="Share a question, concern or suggestion. Do not include personal or health information."></textarea>' +
@@ -1586,7 +1591,7 @@
           '<button class="btn secondary" type="submit">Record usage declaration</button></form>'
         : "";
       return '<article class="research-access-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(request.communityName) + '</span><h3>' +
-        escapeHtml(request.protocolTitle) + '</h3><small>' + escapeHtml(request.applicantName) + ' · Submitted ' + escapeHtml(formatDate(request.reviewedAt || request.expiresAt || request.createdAt)) + '</small></div>' +
+        escapeHtml(request.protocolTitle) + '</h3><small>' + escapeHtml(request.applicantName) + ' · Submitted ' + escapeHtml(formatDate(request.submittedAt)) + '</small></div>' +
         statusPill(visibleStatus) + '</div>' +
         '<div class="research-protocol-details"><div><strong>Purpose</strong><span>' + escapeHtml(request.purpose) + '</span></div>' +
         '<div><strong>Scope</strong><span>Synthetic demo only</span></div>' +
