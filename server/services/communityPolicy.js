@@ -39,6 +39,26 @@ async function getOperationsSettings(communityKey, version) {
   };
 }
 
+function defaultResearchSettings() {
+  return {
+    communityReviewRequired: true,
+    ethicsEvidenceRequired: true,
+    benefitPlanRequired: true,
+    independentReviewRequired: true,
+    participantConsentRequiredForFutureRealData: true,
+    maximumGrantDays: 90,
+    usageReportIntervalDays: 30
+  };
+}
+
+async function getResearchSettings(communityKey, version) {
+  const configuration = await getConfigurationForVersion(communityKey, version);
+  return {
+    ...defaultResearchSettings(),
+    ...((configuration && configuration.research) || {})
+  };
+}
+
 async function getAppealSettings(communityKey) {
   const policy = await getCommunityPolicy(communityKey);
   const configuration = policy && policy.activeVersion > 0 ? policy.activeConfiguration : null;
@@ -85,6 +105,8 @@ module.exports = {
   getActiveCommunityConfiguration,
   getOperationsSettings,
   defaultOperationsSettings,
+  getResearchSettings,
+  defaultResearchSettings,
   getAppealSettings,
   termDurationInMonths,
   validateDecisionMethod
