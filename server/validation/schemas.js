@@ -423,6 +423,12 @@ const researchUsageSchema = z.object({
   attestedSyntheticOnly: z.literal(true)
 }).strict();
 
+
+const researchProtocolFeedbackSchema = z.object({
+  stance: z.enum(["support", "concern", "question", "suggestion"]),
+  comment: z.string().trim().min(10).max(800)
+}).strict();
+
 const researchBenefitUpdateSchema = z.object({
   status: z.enum(["planned", "in-progress", "blocked", "reported-delivered"]),
   note: z.string().trim().min(20).max(800)
@@ -472,5 +478,6 @@ module.exports = {
   researchAccessReviewSchema,
   researchRevokeSchema,
   researchUsageSchema,
-  researchBenefitUpdateSchema
+  researchBenefitUpdateSchema,
+  researchProtocolFeedbackSchema
 };
