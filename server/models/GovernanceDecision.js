@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const governanceDecisionSchema = new mongoose.Schema({
   decisionType: {
     type: String,
-    enum: ["membership", "representative", "conflict-of-interest", "appeal", "community-policy"],
+    enum: ["membership", "representative", "conflict-of-interest", "appeal", "community-policy", "research-protocol", "research-access"],
     required: true,
     index: true
   },
