@@ -193,13 +193,19 @@ function publicGrant(grant, proposal, viewer, reportsDue, viewerHasCommunityMemb
   };
 }
 
-async function expireOverdueGrants(communityKey, triggeredBy) {
+async function expireOverdueGrants(communityKey, triggeredBy, granteeUserId) {
   const filter = {
     status: { $in: ["active", "suspended"] },
     expiresAt: { $lte: new Date() }
   };
-  if (Array.isArray(communityKey)) filter.communityKey = { $in: communityKey };
-  else if (communityKey) filter.communityKey = keyOf(communityKey);
+  if (Array.isArray(communityKey)) {
+    filter.$or = [{ communityKey: { $in: communityKey } }];
+    if (granteeUserId) filter.$or.push({ granteeUserId });
+  } else if (communityKey) {
+    filter.communityKey = keyOf(communityKey);
+  } else if (granteeUserId) {
+    filter.granteeUserId = granteeUserId;
+  }
   const overdue = await ResearchAccessGrant.find(filter).select("_id proposalId granteeUserId communityKey");
   for (const grant of overdue) {
     const updated = await ResearchAccessGrant.findOneAndUpdate(
@@ -240,7 +246,9 @@ async function getProposalPopulated(id) {
 router.get("/proposals", async (req, res, next) => {
   try {
     const keys = await accessibleCommunityKeys(req.user);
-    const filter = req.user.role === "admin" ? {} : { communityKey: { $in: keys || [] } };
+    const filter = req.user.role === "admin"
+      ? {}
+      : { $or: [{ communityKey: { $in: keys || [] } }, { submittedBy: req.user._id }] };
     if (req.query.communityKey) {
       const requestedKey = keyOf(req.query.communityKey);
       if (!(await canViewCommunity(req.user, requestedKey))) {
@@ -715,10 +723,10 @@ router.post("/proposals/:id/withdraw", async (req, res, next) => {
 router.get("/grants", async (req, res, next) => {
   try {
     const keys = await accessibleCommunityKeys(req.user);
-    await expireOverdueGrants(req.user.role === "admin" ? null : (keys || []), req.user._id);
+    await expireOverdueGrants(req.user.role === "admin" ? null : (keys || []), req.user._id, req.user.role === "admin" ? null : req.user._id);
     const filter = req.user.role === "admin"
       ? {}
-      : { communityKey: { $in: keys || [] } };
+      : { $or: [{ communityKey: { $in: keys || [] } }, { granteeUserId: req.user._id }] };
     const activeMembershipKeys = new Set(await CommunityMembership.find({
       userId: req.user._id,
       status: "active"
@@ -1018,9 +1026,9 @@ router.post("/usage-reports/:id/review", requireRole("reviewer", "admin"), valid
 router.get("/benefit-commitments", async (req, res, next) => {
   try {
     const keys = await accessibleCommunityKeys(req.user);
-    const filter = isModerator(req.user)
-      ? (req.user.role === "admin" ? {} : { communityKey: { $in: keys || [] } })
-      : { communityKey: { $in: keys || [] } };
+    const filter = req.user.role === "admin"
+      ? {}
+      : { $or: [{ communityKey: { $in: keys || [] } }, { createdBy: req.user._id }] };
     const commitments = await ResearchBenefitCommitment.find(filter)
       .sort({ dueAt: 1 })
       .limit(500)
