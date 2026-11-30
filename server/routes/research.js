@@ -137,7 +137,13 @@ function publicProposal(proposal, viewer, populated) {
       applicantId !== viewer._id.toString() &&
       (!communityReviewer || communityReviewer._id?.toString() !== viewer._id.toString()) &&
       (!ethicsReviewer || ethicsReviewer._id?.toString() !== viewer._id.toString()) &&
-      (!countersigner || countersigner._id?.toString() !== viewer._id.toString())
+      (!countersigner || countersigner._id?.toString() !== viewer._id.toString()),
+    canActivate: moderator && doc.status === "access-approved" &&
+      applicantId !== viewer._id.toString() &&
+      (!communityReviewer || communityReviewer._id?.toString() !== viewer._id.toString()) &&
+      (!ethicsReviewer || ethicsReviewer._id?.toString() !== viewer._id.toString()) &&
+      (!countersigner || countersigner._id?.toString() !== viewer._id.toString()) &&
+      (!accessReviewer || accessReviewer._id?.toString() !== viewer._id.toString())
   };
 
   if (moderator || result.submittedByMe) {
@@ -186,14 +192,14 @@ function publicGrant(grant, proposal, viewer, reportsDue) {
 
 async function expireOverdueGrants(communityKey) {
   const filter = {
-    status: "active",
+    status: { $in: ["active", "suspended"] },
     expiresAt: { $lte: new Date() }
   };
   if (communityKey) filter.communityKey = keyOf(communityKey);
   const overdue = await ResearchAccessGrant.find(filter).select("_id proposalId granteeUserId communityKey");
   for (const grant of overdue) {
     const updated = await ResearchAccessGrant.findOneAndUpdate(
-      { _id: grant._id, status: "active", expiresAt: { $lte: new Date() } },
+      { _id: grant._id, status: { $in: ["active", "suspended"] }, expiresAt: { $lte: new Date() } },
       { $set: { status: "expired" } },
       { new: true }
     );
@@ -566,6 +572,12 @@ router.post("/proposals/:id/activate", requireRole("reviewer", "admin"), async (
 
     const now = new Date();
     const expiresAt = new Date(now.getTime() + duration * 24 * 60 * 60 * 1000);
+    if (proposal.benefitPlan.commitments.some(item => new Date(item.dueAt) <= now || new Date(item.dueAt) > expiresAt)) {
+      return res.status(409).json({
+        error: "BENEFIT_DUE_DATE_OUTSIDE_GRANT",
+        message: "Every community benefit commitment must have a due date after activation and no later than the proposed grant expiry."
+      });
+    }
     const nextReportDueAt = new Date(Math.min(
       now.getTime() + policy.usageReportIntervalDays * 24 * 60 * 60 * 1000,
       expiresAt.getTime()
