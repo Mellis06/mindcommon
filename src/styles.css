@@ -58,3 +58,34 @@
   .feedback-total{width:100%;margin-left:0}
   .response-form-heading{align-items:flex-start;flex-direction:column}
 }
+
+
+/* Community membership, representation, and accountability workspaces */
+.membership-card,.nomination-card,.decision-card,.appeal-card{background:#fff;border:1px solid #e1e9ef;border-radius:12px;padding:18px 20px;margin:0 0 12px}
+.record-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.record-head h3{font-size:14px;color:#1a2b40;margin:6px 0 4px}
+.record-head small{font-size:10px;color:#8795a5}
+.record-description{font-size:12px;line-height:1.65;color:#596c80;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.record-note{border-left:3px solid #8fcfbb;background:#f2f8f5;padding:10px 12px;border-radius:0 7px 7px 0;font-size:11px;line-height:1.55;color:#4f7167;margin:12px 0}
+.record-note p{margin:5px 0 0}
+.membership-card form,.nomination-card form,.decision-card form,.appeal-card form{border-top:1px solid #edf1f4;padding-top:13px;margin-top:13px;display:grid;gap:8px}
+.membership-card form label,.nomination-card form label,.decision-card form label,.appeal-card form label{font-size:11px;font-weight:700;color:#425268}
+.membership-card form input,.membership-card form select,.membership-card form textarea,.nomination-card form input,.nomination-card form select,.nomination-card form textarea,.decision-card form select,.decision-card form textarea,.appeal-card form select,.appeal-card form textarea{width:100%;border:1px solid #dce5eb;border-radius:8px;background:#fff;padding:10px 12px;color:#1d3045;font-size:12px;line-height:1.5}
+.membership-card form textarea,.nomination-card form textarea,.decision-card form textarea,.appeal-card form textarea{resize:vertical}
+.nomination-card>p,.appeal-card>p{font-size:11px;color:#64768a;line-height:1.6}
+.conflict-detail-fields{display:grid;gap:8px;border-left:3px solid #e3d2a9;padding:9px 0 9px 12px}
+.conflict-detail-fields[hidden]{display:none}
+.decision-card{border-left:3px solid #8fcfbb}
+.appeal-card{border-left:3px solid #d6c5a2}
+.membership-card .record-review-form,.nomination-card .nomination-decision-form,.appeal-card .appeal-review-form{background:#fbfcfd;border-radius:8px;padding:13px;margin-top:12px}
+.membership-card .nomination-form{background:#f8fbfa;border-radius:8px;padding:13px}
+.nomination-card .conflict-declaration-form{background:#fffaf0;border-radius:8px;padding:13px}
+.nomination-card .conflict-review-form{background:#f7f9fb;border-radius:8px;padding:13px}
+.decision-card .appeal-form{background:#f8fbfa;border-radius:8px;padding:13px}
+.representation-disclaimer{border:1px solid #eadfbe;background:#fff9e9;color:#765b2a;border-radius:10px;padding:13px 15px;margin-bottom:18px;font-size:11px;line-height:1.6}
+.representation-disclaimer strong{display:block;margin-bottom:4px;color:#77561c}
+.decision-card .record-head .pill,.appeal-card .record-head .pill,.membership-card .record-head .pill,.nomination-card .record-head .pill{flex-shrink:0}
+@media(max-width:600px){
+  .membership-card,.nomination-card,.decision-card,.appeal-card{padding:14px}
+  .record-head{align-items:flex-start}
+}
