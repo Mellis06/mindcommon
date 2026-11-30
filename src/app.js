@@ -484,7 +484,10 @@
 
       const coiReviewForm = moderator && declaration && declaration.reviewStatus === "pending"
         ? '<form class="conflict-review-form" data-conflict-review="' + escapeHtml(declaration.id) + '">' +
-          '<label>Conflict review outcome</label><select name="status"><option value="cleared">Cleared</option><option value="mitigation-agreed">Mitigation agreed</option><option value="recusal-required">Recusal required</option></select>' +
+          '<label>Conflict review outcome</label><select name="status">' +
+          (declaration.hasConflict
+            ? '<option value="cleared">Cleared</option><option value="mitigation-agreed">Mitigation agreed</option><option value="recusal-required">Recusal required</option>'
+            : '<option value="cleared">Cleared</option>') + '</select>' +
           '<label>Review note</label><textarea name="note" rows="2" minlength="20" maxlength="600" required placeholder="Record how the declaration was assessed. This note is restricted to the candidate and authorised reviewers."></textarea>' +
           '<button class="btn secondary" type="submit">Review declaration</button></form>'
         : "";
