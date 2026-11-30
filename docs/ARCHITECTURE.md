@@ -156,3 +156,40 @@ Meeting agendas, published minutes, resolutions, and progress notes are visible 
 ### Limits of the compliance report
 
 The report checks workflow records against configured meeting and decision rules. It does not establish quorum, verify attendance identity, authenticate elections or consensus, validate the legitimacy of a representative, certify legal compliance, or replace ethics review. Reports are limited to the first 200 meetings, 300 resolutions, and 500 action items for a community.
+
+
+## Community research and data access governance module (v0.9)
+
+The research governance module adds four resource types:
+
+- **ResearchProposal:** community, purpose, synthetic data scope, data categories, methods, safeguards, policy version, benefit plan and separate review records.
+- **ResearchAccessGrant:** a time-limited authorisation record linked to the proposal, grantee, purpose, synthetic scope, expiry and next reporting date.
+- **ResearchUsageReport:** periodic grantee report of synthetic usage, outputs, benefit progress and incident status.
+- **ResearchBenefitCommitment:** tracked delivery obligation linked to a grant, with beneficiary, due date and progress history.
+
+### Approval chain
+
+1. Active community member sponsors a proposal.
+2. An independent reviewer/admin with active community membership records a community decision using a method allowed by the proposal's policy version.
+3. A different reviewer/admin records the external ethics body's determination and its evidence reference. MINDCOMMON does not make the ethics determination.
+4. The sponsor acknowledges the prototype data-use conditions; a different reviewer/admin countersigns the acknowledgement.
+5. A further independent reviewer/admin records the final access decision.
+6. Another independent reviewer/admin activates the grant. The grant is limited by the policy version and requested duration.
+7. The grantee submits usage reports and updates benefit commitments. Incident reports automatically suspend the grant.
+
+### Grant constraints
+
+A grant only records authorisation for synthetic demonstration metadata. It does not create a data token or expose a dataset. v0.9 has no data query, export, download or participant-record endpoint. Expiry is applied when grant listing or community report endpoints are read. Leaving the community suspends active grants belonging to that member.
+
+### Access and privacy boundaries
+
+- Proposal summaries and benefit plans are visible to active community members in that community.
+- Detailed internal review notes are limited to the proposal sponsor and authorised reviewers/admins.
+- Individual usage reports and incident narratives are visible to the submitting grantee and authorised reviewers/admins, not to all community members.
+- Community members can see aggregate report and grant statuses.
+- Detailed suspension/revocation notes are limited to the grantee and moderators.
+- Agendas, reports, outputs and benefit updates must not contain personal, identifiable or mental-health case information.
+
+### Important limitations
+
+The system records external ethics references; it does not verify source documents or act as an ethics committee. The prototype data-use acknowledgement is not a legally executed data-use agreement. Community membership is not proof of identity or representative authority. The workflow does not itself establish participant consent for real data, lawful basis, data-controller responsibilities, or legal compliance.
