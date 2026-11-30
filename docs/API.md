@@ -147,3 +147,35 @@ ALLOW_LOCAL_PASSWORD_RESET=true npm run reset:local-password -- "registered-emai
 The script connects to the database in \`MONGODB_URI\`, confirms the account email and an explicit \`RESET\` phrase, then prompts twice for a new password without echoing it to the terminal. It stores only a bcrypt hash, clears any forced-change flag, increments the session version to invalidate previous sessions, and leaves the account role unchanged.
 
 The command refuses to run when \`NODE_ENV=production\`, requires an explicit opt-in environment variable, and must be run directly in an interactive terminal. It does not expose a public HTTP endpoint. Verify the email address and database URI before running it. Never paste the password into a shell command or commit it to a file.
+
+
+## Community governance API (v0.5)
+
+All routes require an authenticated account and a completed required password change.
+
+### Proposals
+
+- \`GET /api/governance/proposals?status=all&page=1&limit=50\` — lists proposals. \`status\` may be \`all\`, \`open\`, or \`closed\`.
+- \`POST /api/governance/proposals\` — creates an open proposal using \`{ title, category, description }\`.
+
+Allowed categories: \`data-use\`, \`consent\`, \`community-representation\`, \`benefit-sharing\`, \`transparency\`, \`safeguarding\`, and \`other\`.
+
+### Community feedback
+
+- \`POST /api/governance/proposals/:id/responses\` — submits or revises the signed-in account's current response using \`{ stance, comment }\`.
+
+Allowed stances: \`support\`, \`concern\`, \`question\`, and \`suggestion\`. Each account has one current response per proposal and may revise it while the discussion is open. A unique database index enforces that constraint.
+
+All signed-in members see aggregate counts and their own response. Individual comments are returned only to reviewer/admin accounts, without contributor identity fields. The system does not display member names or email addresses beside feedback.
+
+### Moderation
+
+- \`POST /api/governance/proposals/:id/moderate\` — reviewer/admin only; body \`{ status, note }\`, where status is \`open\` or \`closed\`.
+
+A status change requires a written note of at least 20 characters. Closing a discussion stops new or revised responses but preserves existing contributions and moderation history. Reopening requires a recorded reason.
+
+### Interpretation and safeguards
+
+The response categories and their counts are deliberation aids, not a poll or voting system. They do not establish community-wide agreement, collective consent, research ethics approval, or authorisation to process or share data. A real governance process still requires community-defined representation, accessibility, facilitation, conflict-of-interest rules, appeals, safeguarding, moderation procedures, and benefit-sharing agreements.
+
+Proposal titles, descriptions, and comments are visible to signed-in accounts. The UI asks users not to include personal or health information, but automated detection/redaction is not implemented. This API must remain synthetic/demo-only.
