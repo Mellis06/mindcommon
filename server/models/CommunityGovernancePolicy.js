@@ -71,6 +71,13 @@ const policyConfigurationSchema = new mongoose.Schema({
     attendanceRecordRequired: { type: Boolean, default: true },
     resolutionsRequireAgendaItem: { type: Boolean, default: true },
     minimumMeetingNoticeHours: { type: Number, min: 0, max: 720, default: 24 }
+  },
+  research: {
+    communityReviewRequired: { type: Boolean, default: true, enum: [true] },
+    benefitSharingRequired: { type: Boolean, default: true },
+    ethicsReferenceRequired: { type: Boolean, default: true },
+    maximumAccessDurationDays: { type: Number, min: 1, max: 365, default: 90 },
+    minimumProtocolReviewDays: { type: Number, min: 0, max: 90, default: 0 }
   }
 }, { _id: false });
 
