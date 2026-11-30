@@ -230,3 +230,186 @@ test("representative resignation and term ending require public and internal rea
     publicSummary: "Done"
   }).success, false);
 });
+
+
+test("community policy accepts a complete community-defined configuration", () => {
+  const { communityPolicyConfigurationSchema } = require("../server/validation/schemas");
+  const configuration = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member", "community-worker"],
+      eligibilityStatement: "Members must have a connection to the community and agree to its published participation rules."
+    },
+    representation: {
+      allowedSelectionMethods: ["community-defined", "consensus"],
+      selfNominationAllowed: true,
+      termRequired: true,
+      minimumTermMonths: 6,
+      maximumTermMonths: 24
+    },
+    decisionMaking: {
+      allowedMethods: ["deliberation", "consensus"],
+      processDescription: "The community discusses proposals and records the reasons and the method used for each decision."
+    },
+    conflicts: {
+      declarationRequired: true,
+      independentReviewRequired: true
+    },
+    appeals: {
+      enabled: true,
+      windowDays: 30
+    }
+  };
+  assert.equal(communityPolicyConfigurationSchema.safeParse(configuration).success, true);
+});
+
+test("community policy cannot disable conflict declaration or independent review", () => {
+  const { communityPolicyConfigurationSchema } = require("../server/validation/schemas");
+  const configuration = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member"],
+      eligibilityStatement: "Members must agree to the published participation rules of the community."
+    },
+    representation: {
+      allowedSelectionMethods: ["consensus"],
+      selfNominationAllowed: true,
+      termRequired: false,
+      minimumTermMonths: null,
+      maximumTermMonths: null
+    },
+    decisionMaking: {
+      allowedMethods: ["consensus"],
+      processDescription: "The community records how decisions are discussed and how reasons are communicated."
+    },
+    conflicts: {
+      declarationRequired: false,
+      independentReviewRequired: true
+    },
+    appeals: {
+      enabled: true,
+      windowDays: null
+    }
+  };
+  assert.equal(communityPolicyConfigurationSchema.safeParse(configuration).success, false);
+});
+
+test("community policy rejects invalid term ranges and unsupported methods", () => {
+  const { communityPolicyConfigurationSchema } = require("../server/validation/schemas");
+  const configuration = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member"],
+      eligibilityStatement: "Members must agree to the published participation rules of the community."
+    },
+    representation: {
+      allowedSelectionMethods: ["community-defined"],
+      selfNominationAllowed: true,
+      termRequired: true,
+      minimumTermMonths: 24,
+      maximumTermMonths: 6
+    },
+    decisionMaking: {
+      allowedMethods: ["vote-now"],
+      processDescription: "The community records how decisions are discussed and how reasons are communicated."
+    },
+    conflicts: {
+      declarationRequired: true,
+      independentReviewRequired: true
+    },
+    appeals: {
+      enabled: false,
+      windowDays: null
+    }
+  };
+  assert.equal(communityPolicyConfigurationSchema.safeParse(configuration).success, false);
+});
+
+test("disabled appeals cannot carry an appeal deadline", () => {
+  const { communityPolicyConfigurationSchema } = require("../server/validation/schemas");
+  const configuration = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member"],
+      eligibilityStatement: "Members must agree to the published participation rules of the community."
+    },
+    representation: {
+      allowedSelectionMethods: ["community-defined"],
+      selfNominationAllowed: true,
+      termRequired: false,
+      minimumTermMonths: null,
+      maximumTermMonths: null
+    },
+    decisionMaking: {
+      allowedMethods: ["deliberation"],
+      processDescription: "The community records how decisions are discussed and how reasons are communicated."
+    },
+    conflicts: {
+      declarationRequired: true,
+      independentReviewRequired: true
+    },
+    appeals: {
+      enabled: false,
+      windowDays: 30
+    }
+  };
+  assert.equal(communityPolicyConfigurationSchema.safeParse(configuration).success, false);
+});
+
+test("policy proposal and activation require rationale and community adoption summary", () => {
+  const { communityPolicyProposalSchema, communityPolicyActivationSchema } = require("../server/validation/schemas");
+  const configuration = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member"],
+      eligibilityStatement: "Members must agree to the published participation rules of the community."
+    },
+    representation: {
+      allowedSelectionMethods: ["community-defined"],
+      selfNominationAllowed: true,
+      termRequired: false,
+      minimumTermMonths: null,
+      maximumTermMonths: null
+    },
+    decisionMaking: {
+      allowedMethods: ["consensus"],
+      processDescription: "The community records how decisions are discussed and how reasons are communicated."
+    },
+    conflicts: {
+      declarationRequired: true,
+      independentReviewRequired: true
+    },
+    appeals: {
+      enabled: true,
+      windowDays: null
+    }
+  };
+  assert.equal(communityPolicyProposalSchema.safeParse({
+    communityName: "Advocate Group",
+    configuration,
+    rationale: "This proposal records the membership, representation and appeal rules discussed by the community."
+  }).success, true);
+  assert.equal(communityPolicyActivationSchema.safeParse({
+    adoptionMethod: "community-deliberation",
+    decisionMethod: "consensus",
+    adoptionSummary: "The community reviewed the proposed rules and agreed to adopt this version after discussion."
+  }).success, true);
+  assert.equal(communityPolicyActivationSchema.safeParse({
+    adoptionMethod: "community-deliberation",
+    decisionMethod: "consensus",
+    adoptionSummary: "Yes"
+  }).success, false);
+});
+
+test("policy rejection requires an internal note and a public explanation", () => {
+  const { communityPolicyRejectionSchema } = require("../server/validation/schemas");
+  assert.equal(communityPolicyRejectionSchema.safeParse({
+    note: "The proposal needs further community discussion before it can be adopted.",
+    publicSummary: "The proposal was not adopted. It will need further discussion and a revised submission.",
+    decisionMethod: "deliberation"
+  }).success, true);
+  assert.equal(communityPolicyRejectionSchema.safeParse({
+    note: "No",
+    publicSummary: "Rejected"
+  }).success, false);
+});
