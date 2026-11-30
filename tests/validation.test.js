@@ -117,3 +117,79 @@ test("community moderation requires an explanatory note", () => {
     note: "Closed"
   }).success, false);
 });
+
+
+test("community membership requires a declared participation type and reason", () => {
+  const { membershipSchema } = require("../server/validation/schemas");
+  assert.equal(membershipSchema.safeParse({
+    communityName: "River Community Forum",
+    participationType: "community-member",
+    reason: "I want to participate in the community's data governance discussions."
+  }).success, true);
+  assert.equal(membershipSchema.safeParse({
+    communityName: "River Community Forum",
+    participationType: "unknown",
+    reason: "I want to participate in the community's data governance discussions."
+  }).success, false);
+});
+
+test("representative nomination records a chosen selection method without imposing elections", () => {
+  const { nominationSchema } = require("../server/validation/schemas");
+  const base = {
+    membershipId: "507f1f77bcf86cd799439011",
+    roleTitle: "Community data representative",
+    mandate: "Bring community questions to the forum and report back on the decisions and follow-up actions.",
+    selectionDescription: "The community forum discussed the role and agreed to an open nomination period."
+  };
+  assert.equal(nominationSchema.safeParse({ ...base, selectionMethod: "community-defined" }).success, true);
+  assert.equal(nominationSchema.safeParse({ ...base, selectionMethod: "election" }).success, true);
+});
+
+test("conflict disclosure requires detail and a proposed management approach when a conflict exists", () => {
+  const { conflictDeclarationSchema } = require("../server/validation/schemas");
+  assert.equal(conflictDeclarationSchema.safeParse({
+    hasConflict: false
+  }).success, true);
+  assert.equal(conflictDeclarationSchema.safeParse({
+    hasConflict: true,
+    category: "professional",
+    description: "I am employed by an organisation that may benefit from this decision.",
+    mitigationPlan: "I will declare the relationship and abstain from decisions directly affecting that organisation."
+  }).success, true);
+  assert.equal(conflictDeclarationSchema.safeParse({
+    hasConflict: true,
+    category: "professional",
+    description: "I have a relationship."
+  }).success, false);
+});
+
+test("appeal requires clear grounds, statement, and requested outcome", () => {
+  const { appealSchema } = require("../server/validation/schemas");
+  assert.equal(appealSchema.safeParse({
+    grounds: "procedural",
+    statement: "I believe the membership decision did not follow the published review procedure.",
+    requestedOutcome: "Please have an independent reviewer reconsider the decision and explain the process."
+  }).success, true);
+  assert.equal(appealSchema.safeParse({
+    grounds: "procedural",
+    statement: "No",
+    requestedOutcome: "Please reconsider."
+  }).success, false);
+});
+
+test("a varied appeal outcome requires a documented implementation action", () => {
+  const { appealReviewSchema } = require("../server/validation/schemas");
+  assert.equal(appealReviewSchema.safeParse({
+    status: "upheld",
+    note: "The original decision is upheld after the appeal evidence was reviewed."
+  }).success, true);
+  assert.equal(appealReviewSchema.safeParse({
+    status: "varied",
+    note: "The decision is varied after the review identified a procedural gap."
+  }).success, false);
+  assert.equal(appealReviewSchema.safeParse({
+    status: "varied",
+    note: "The decision is varied after the review identified a procedural gap.",
+    implementationNote: "The membership status will be updated by the admin team and a revised notice issued."
+  }).success, true);
+});
