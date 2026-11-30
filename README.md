@@ -224,3 +224,33 @@ These checks are workflow indicators, not a legal compliance certification, an e
 ### Privacy boundary
 
 Individual attendance details are visible only to authorised reviewers/admins; an ordinary member can see only their own attendance record and aggregate counts. Published minutes, resolution summaries, and action updates are community-facing, so contributors must not enter personal or mental-health case information. No real participant data should be used in this prototype.
+
+
+## Community research and data access governance (v0.9)
+
+MINDCOMMON v0.9 adds a research governance workflow for proposing community-scoped protocols, receiving community feedback, recording protocol-specific participant choices, reviewing time-limited access requests, recording synthetic-only usage declarations, and tracking community benefit-sharing commitments.
+
+### Research governance workflow
+
+1. An active community member submits a protocol with a public summary, research questions, methods, output plan, synthetic data categories, retention limit, applicant-reported ethics position, and proposed community benefit commitments.
+2. Active community members can submit one current support, concern, question, or suggestion response. Feedback totals are visible to community members; individual comments are limited to authorised reviewers/admins.
+3. A different authorised reviewer/admin who is also an active member of the affected community records the decision, method, internal note, and public summary.
+4. After approval, active community members can grant or withdraw consent for the approved protocol version and selected synthetic categories.
+5. The protocol owner can request a purpose- and category-bound access authorisation. Current protocol-specific consent is checked before submission, before approval, and before each usage declaration.
+6. An approved access authorisation has a fixed expiry, capped by both the community policy and protocol retention limit. It can be revoked by the applicant or an authorised moderator.
+7. The protocol owner records usage declarations and progress against community benefit commitments. These are applicant reports, not independently verified activity or benefit delivery.
+8. Community members can see aggregate protocol, access, usage and benefit-sharing counts for their community.
+
+### Synthetic-only boundary
+
+The only data scope supported in v0.9 is \`synthetic-demo\`. Permitted category labels are synthetic demographic, synthetic programme activity, synthetic consent metadata, and synthetic governance metadata. The API does not include a participant-record retrieval, export, download, or data-release endpoint. Approval is therefore a governance authorisation record for the prototype, not an actual release of participant data.
+
+### Community research policy
+
+The versioned community policy now includes mandatory community review, benefit-sharing requirements, ethics-reference recording requirements, maximum access duration, and a minimum protocol review period. Community review cannot be disabled. Older policy versions receive defaults when the new research settings are absent.
+
+### Ethics and benefit reporting
+
+Ethics positions are recorded as reported by the applicant. A reference supplied by an applicant is not independently verified by this software. A community protocol approval is not an ethics committee approval, regulatory permission, clinical approval, or endorsement of a real-world study. Benefit commitment progress, including a "reported delivered" status, is likewise a statement by the protocol owner and is not independently verified.
+
+See [docs/API.md](docs/API.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/DATA-GOVERNANCE.md](docs/DATA-GOVERNANCE.md) for details.
