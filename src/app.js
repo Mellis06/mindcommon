@@ -1051,6 +1051,68 @@
     }
   }
 
+  function decisionMethodSelect(configuration, selected) {
+    const options = configuration?.decisionMaking?.allowedMethods || ["deliberation", "consensus", "election", "appointment", "other"];
+    return '<label>Decision method</label><select name="decisionMethod" required>' +
+      options.map(method => '<option value="' + escapeHtml(method) + '"' + (selected === method ? " selected" : "") + '>' +
+        escapeHtml(method.charAt(0).toUpperCase() + method.slice(1).replaceAll("-", " ")) + '</option>').join("") +
+      '</select>';
+  }
+
+  function defaultCommunityPolicyConfiguration() {
+    return {
+      membership: {
+        approvalRequired: true,
+        allowedParticipationTypes: ["community-member", "community-worker", "community-organisation", "civil-society", "researcher", "other"],
+        eligibilityStatement: "Community membership is open to people who meet the criteria agreed by the community. The community should publish any additional eligibility requirements before applying them."
+      },
+      representation: {
+        allowedSelectionMethods: ["community-defined", "open-call", "consensus", "election", "appointment", "other"],
+        selfNominationAllowed: true,
+        termRequired: false,
+        minimumTermMonths: null,
+        maximumTermMonths: null
+      },
+      decisionMaking: {
+        allowedMethods: ["deliberation", "consensus", "election", "appointment", "other"],
+        processDescription: "The community should explain how decisions are discussed, who participates, how reasons are recorded, and how disagreement is handled."
+      },
+      conflicts: { declarationRequired: true, independentReviewRequired: true },
+      appeals: { enabled: true, windowDays: null }
+    };
+  }
+
+  function populateCommunityPolicyForm(form, configuration) {
+    const config = configuration || defaultCommunityPolicyConfiguration();
+    const setValue = (name, value) => {
+      const field = form.elements.namedItem(name);
+      if (field) field.value = value === null || value === undefined ? "" : String(value);
+    };
+    const setChecked = (name, value) => {
+      const field = form.elements.namedItem(name);
+      if (field) field.checked = Boolean(value);
+    };
+    const setChecks = (name, values) => {
+      const selected = new Set(Array.isArray(values) ? values : []);
+      form.querySelectorAll('input[name="' + name + '"]').forEach(input => {
+        input.checked = selected.has(input.value);
+      });
+    };
+
+    setChecked("approvalRequired", config.membership.approvalRequired);
+    setChecks("allowedParticipationTypes", config.membership.allowedParticipationTypes);
+    setValue("eligibilityStatement", config.membership.eligibilityStatement);
+    setChecks("allowedSelectionMethods", config.representation.allowedSelectionMethods);
+    setChecked("selfNominationAllowed", config.representation.selfNominationAllowed);
+    setChecked("termRequired", config.representation.termRequired);
+    setValue("minimumTermMonths", config.representation.minimumTermMonths);
+    setValue("maximumTermMonths", config.representation.maximumTermMonths);
+    setChecks("allowedDecisionMethods", config.decisionMaking.allowedMethods);
+    setValue("processDescription", config.decisionMaking.processDescription);
+    setChecked("appealsEnabled", config.appeals.enabled);
+    setValue("appealWindowDays", config.appeals.windowDays);
+  }
+
   async function refreshRepresentation(message) {
     try {
       await loadData();
