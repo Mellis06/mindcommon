@@ -60,17 +60,9 @@ function publicPolicy(policy, userId) {
 
 router.get("/", async (req, res, next) => {
   try {
-    let filter = {};
-    if (!isModerator(req.user)) {
-      const memberships = await CommunityMembership.find({
-        userId: req.user._id,
-        status: "active"
-      }).select("communityKey").lean();
-      const keys = memberships.map((membership) => membership.communityKey);
-      filter = keys.length ? { communityKey: { $in: keys } } : { _id: { $exists: false } };
-    }
-
-    const policies = await CommunityGovernancePolicy.find(filter)
+    // Active community policies are readable by signed-in users so that people can
+    // review membership and participation rules before requesting to join.
+    const policies = await CommunityGovernancePolicy.find({})
       .sort({ communityName: 1 })
       .lean();
 
