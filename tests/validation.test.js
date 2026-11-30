@@ -614,3 +614,168 @@ test("community policy term duration calculation uses completed calendar months"
   assert.equal(termDurationInMonths("2027-01-15T00:00:00.000Z", "2027-07-14T00:00:00.000Z"), 5);
   assert.equal(termDurationInMonths("2027-01-15T00:00:00.000Z", "2027-07-15T00:00:00.000Z"), 6);
 });
+
+
+test("meeting proposal validates a future schedule shape and ordered agenda fields", () => {
+  const { createMeetingSchema, scheduleMeetingSchema } = require("../server/validation/schemas");
+  const base = {
+    communityName: "Advocate Group",
+    title: "Community data governance meeting",
+    purpose: "Review current community governance work and agree on documented next steps.",
+    startsAt: "2027-02-12T10:00:00Z",
+    endsAt: "2027-02-12T11:30:00Z",
+    format: "online",
+    venueDetails: "Community video meeting",
+    agendaItems: [
+      { title: "Review last meeting actions", description: "Check progress against due dates." },
+      { title: "Data governance policy", description: "Review questions raised by members." }
+    ]
+  };
+  assert.equal(createMeetingSchema.safeParse(base).success, true);
+  assert.equal(scheduleMeetingSchema.safeParse({
+    startsAt: base.startsAt,
+    endsAt: base.endsAt,
+    format: base.format,
+    venueDetails: base.venueDetails
+  }).success, true);
+  assert.equal(createMeetingSchema.safeParse({
+    ...base,
+    endsAt: "2027-02-12T09:00:00Z"
+  }).success, false);
+});
+
+test("attendance register rejects duplicate community members", () => {
+  const { attendanceBatchSchema } = require("../server/validation/schemas");
+  const id = "64b000000000000000000001";
+  assert.equal(attendanceBatchSchema.safeParse({
+    records: [
+      { userId: id, status: "present" },
+      { userId: "64b000000000000000000002", status: "absent" }
+    ]
+  }).success, true);
+  assert.equal(attendanceBatchSchema.safeParse({
+    records: [
+      { userId: id, status: "present" },
+      { userId: id.toUpperCase(), status: "absent" }
+    ]
+  }).success, false);
+});
+
+test("meeting minutes may be blank at schema level for communities that make minutes optional", () => {
+  const { meetingMinutesSchema } = require("../server/validation/schemas");
+  assert.equal(meetingMinutesSchema.safeParse({ minutesSummary: "" }).success, true);
+  assert.equal(meetingMinutesSchema.safeParse({ minutesSummary: "A".repeat(5001) }).success, false);
+});
+
+test("resolution requires a recognised policy decision method and public summary", () => {
+  const { resolutionCreateSchema } = require("../server/validation/schemas");
+  const base = {
+    agendaItemTitle: "Review data governance policy",
+    title: "Adopt revised member feedback process",
+    publicSummary: "The community agreed to adopt the revised feedback process and review its operation at the next meeting.",
+    decisionMethod: "consensus",
+    outcome: "adopted"
+  };
+  assert.equal(resolutionCreateSchema.safeParse(base).success, true);
+  assert.equal(resolutionCreateSchema.safeParse({ ...base, decisionMethod: "unrecorded-vote" }).success, false);
+  assert.equal(resolutionCreateSchema.safeParse({ ...base, publicSummary: "Done" }).success, false);
+});
+
+test("action item requires an active-account identifier, due date and substantive description", () => {
+  const { actionItemCreateSchema, actionItemUpdateSchema } = require("../server/validation/schemas");
+  const base = {
+    ownerUserId: "64b000000000000000000001",
+    title: "Publish the revised participation guide",
+    description: "Prepare and publish the revised community participation guide agreed in the resolution.",
+    dueAt: "2027-02-20T16:00:00Z"
+  };
+  assert.equal(actionItemCreateSchema.safeParse(base).success, true);
+  assert.equal(actionItemCreateSchema.safeParse({ ...base, ownerUserId: "not-an-id" }).success, false);
+  assert.equal(actionItemUpdateSchema.safeParse({
+    status: "in-progress",
+    note: "The draft has been prepared and is now with the community reviewers."
+  }).success, true);
+  assert.equal(actionItemUpdateSchema.safeParse({
+    status: "completed",
+    note: "Done"
+  }).success, false);
+});
+
+test("community policy supports meeting, minutes, attendance and notice requirements", () => {
+  const { communityPolicyConfigurationSchema } = require("../server/validation/schemas");
+  const configuration = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member"],
+      eligibilityStatement: "Members must agree to the published participation rules of the community."
+    },
+    representation: {
+      allowedSelectionMethods: ["community-defined"],
+      selfNominationAllowed: true,
+      termRequired: false,
+      minimumTermMonths: null,
+      maximumTermMonths: null
+    },
+    decisionMaking: {
+      allowedMethods: ["deliberation", "consensus"],
+      processDescription: "The community records how decisions are discussed and how reasons are communicated."
+    },
+    conflicts: {
+      declarationRequired: true,
+      independentReviewRequired: true
+    },
+    appeals: {
+      enabled: true,
+      windowDays: null
+    },
+    operations: {
+      agendaRequired: true,
+      minutesRequired: true,
+      attendanceRecordRequired: true,
+      resolutionsRequireAgendaItem: true,
+      minimumMeetingNoticeHours: 48
+    }
+  };
+  const result = communityPolicyConfigurationSchema.safeParse(configuration);
+  assert.equal(result.success, true);
+  assert.equal(result.data.operations.minimumMeetingNoticeHours, 48);
+  assert.equal(communityPolicyConfigurationSchema.safeParse({
+    ...configuration,
+    operations: { ...configuration.operations, minimumMeetingNoticeHours: 900 }
+  }).success, false);
+});
+
+test("older community policy payloads receive v0.8 operational defaults", () => {
+  const { communityPolicyConfigurationSchema } = require("../server/validation/schemas");
+  const olderConfiguration = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member"],
+      eligibilityStatement: "Members must agree to the published participation rules of the community."
+    },
+    representation: {
+      allowedSelectionMethods: ["community-defined"],
+      selfNominationAllowed: true,
+      termRequired: false,
+      minimumTermMonths: null,
+      maximumTermMonths: null
+    },
+    decisionMaking: {
+      allowedMethods: ["consensus"],
+      processDescription: "The community records how decisions are discussed and how reasons are communicated."
+    },
+    conflicts: {
+      declarationRequired: true,
+      independentReviewRequired: true
+    },
+    appeals: {
+      enabled: true,
+      windowDays: null
+    }
+  };
+  const result = communityPolicyConfigurationSchema.safeParse(olderConfiguration);
+  assert.equal(result.success, true);
+  assert.equal(result.data.operations.agendaRequired, true);
+  assert.equal(result.data.operations.minutesRequired, true);
+  assert.equal(result.data.operations.minimumMeetingNoticeHours, 24);
+});

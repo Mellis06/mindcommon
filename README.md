@@ -196,3 +196,31 @@ The active policy version is recorded on subsequent governance decisions. A new 
 When no active policy exists, MINDCOMMON retains the v0.6 prototype defaults. Eligibility statements and declared community processes are published policy text, not proof of identity, eligibility, consensus, election results, or community authority.
 
 Policy proposals and policy history are visible to signed-in users. A community must review its policy before using it for any real governance process. No real participant or mental-health data should be used.
+
+
+## Governance operations and transparency (v0.8)
+
+MINDCOMMON v0.8 adds a community operations workspace for meeting proposals and schedules, attendance records, public minutes, resolutions, assigned follow-up actions, and operational policy checks.
+
+### Meeting and accountability workflow
+
+1. An active community member proposes a meeting with a purpose, proposed date/time, format, and agenda.
+2. An authorised reviewer/admin schedules the proposal, subject to the active policy's meeting notice and agenda rules. Reviewers/admins may also schedule a meeting directly.
+3. Authorised reviewers/admins record attendance for every currently active member and finalise the register. Individual attendance records are restricted; community members see aggregate counts.
+4. An authorised reviewer/admin publishes a public minutes summary and completes the meeting. The active policy may require both minutes and a finalised attendance register.
+5. Resolutions are recorded against a completed meeting. The system checks the decision method against the policy version recorded for the meeting and can require a link to a published agenda item.
+6. Follow-up actions are assigned to active community members with due dates. The assigned owner or an authorised moderator records progress updates.
+
+### Operations policy settings
+
+Communities can configure whether an agenda, public minutes summary, attendance register, and agenda-linked resolutions are required, plus a minimum meeting notice period from 0 to 720 hours. Existing v0.7 policy records receive v0.8 operational defaults when the new fields are absent.
+
+### Operations report
+
+The community report summarises meetings, resolutions, and action-item status. It flags missing agenda/minutes/attendance records, short meeting notice, resolutions that do not match their recorded policy version, missing agenda links, overdue actions, and open actions assigned to accounts without current active membership.
+
+These checks are workflow indicators, not a legal compliance certification, an ethics approval, proof of community legitimacy, or proof that a meeting's decisions were valid.
+
+### Privacy boundary
+
+Individual attendance details are visible only to authorised reviewers/admins; an ordinary member can see only their own attendance record and aggregate counts. Published minutes, resolution summaries, and action updates are community-facing, so contributors must not enter personal or mental-health case information. No real participant data should be used in this prototype.

@@ -127,3 +127,52 @@
   .policy-card,.published-policy-summary{padding:14px}
 }
 @media(max-width:460px){.policy-check-grid{grid-template-columns:1fr}}
+
+
+/* Governance operations and transparency (v0.8) */
+.operations-community-filter{display:flex;align-items:end;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #e2eaf0;border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.operations-community-filter label{display:block;font-size:11px;font-weight:750;color:#40546a;margin-bottom:6px}
+.operations-community-filter select{min-width:220px;border:1px solid #dce5eb;border-radius:8px;padding:10px 12px;background:#fff;color:#1d3045}
+.operations-meeting-card,.operations-action-card{background:#fff;border:1px solid #e1e9ef;border-radius:12px;padding:18px 20px;margin:0 0 13px}
+.operations-meeting-card h3,.operations-action-card h3{font-size:15px;margin:5px 0;color:#192d42}
+.operations-meeting-card .record-head,.operations-action-card .record-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.operations-agenda{background:#f7fafb;border:1px solid #e9eff3;border-radius:9px;padding:13px 15px;margin:14px 0}
+.operations-agenda>strong,.operations-resolutions>strong{display:block;color:#42566b;font-size:11px;margin-bottom:8px}
+.operations-agenda ol{margin:0;padding-left:20px;display:grid;gap:8px}
+.operations-agenda li{font-size:11px;color:#43576c;line-height:1.5;padding-left:3px}
+.operations-agenda li span{display:block;color:#7b8998;margin-top:2px}
+.operations-minutes{background:#f0f8f5;border-left:3px solid #72bfa6;border-radius:0 8px 8px 0;padding:12px 14px;margin:12px 0}
+.operations-minutes strong{font-size:11px;color:#376a5b}
+.operations-minutes p{font-size:11px;line-height:1.65;color:#4f6d63;margin:6px 0 0;white-space:pre-wrap}
+.operations-inline-form,.operations-action-update{display:grid;gap:8px;background:#f8fafb;border:1px solid #e6edf2;border-radius:9px;padding:14px;margin-top:13px}
+.operations-inline-form>strong,.operations-action-update>strong{font-size:12px;color:#253c52}
+.operations-inline-form label,.operations-action-update label{font-size:11px;font-weight:750;color:#4a5d71}
+.operations-inline-form input,.operations-inline-form select,.operations-inline-form textarea,.operations-action-update select,.operations-action-update textarea{width:100%;border:1px solid #dce5eb;border-radius:8px;padding:9px 11px;background:white;color:#1d3045;font:inherit;font-size:12px;line-height:1.5}
+.operations-inline-form textarea,.operations-action-update textarea{resize:vertical}
+.operations-agenda-input{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.operations-agenda-input label{grid-column:1/-1}
+.operations-attendance{border-top:1px solid #e8eef2;margin-top:14px;padding-top:13px}
+.attendance-row{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:center;border-bottom:1px solid #edf1f4;padding:8px 0;font-size:11px;color:#485d72}
+.attendance-row select{border:1px solid #dce5eb;background:#fff;border-radius:7px;padding:7px 9px;color:#1d3045}
+.operations-resolutions{border-top:1px solid #e8eef2;margin-top:15px;padding-top:13px}
+.resolution-card{border:1px solid #e6edf2;border-radius:9px;padding:13px 14px;margin:9px 0;background:#fff}
+.resolution-card h4{font-size:13px;color:#1a2d42;margin:0}
+.resolution-card p{font-size:11px;line-height:1.6;color:#5d7082}
+.resolution-card .record-head{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.operations-action-card>p{font-size:11px;line-height:1.6;color:#607286}
+.operations-action-update{background:#fff}
+.operations-report{background:#fff;border:1px solid #e1e9ef;border-radius:12px;padding:18px 20px;margin-top:20px}
+.operations-metrics{margin:12px 0 16px}
+.operations-findings{border-top:1px solid #e8eef2;padding-top:14px}
+.operations-findings>strong{font-size:12px;color:#283f55}
+.operations-findings ul{list-style:none;padding:0;margin:9px 0;display:grid;gap:8px}
+.operations-findings li{border-left:3px solid #d8a65b;background:#fff8eb;border-radius:0 7px 7px 0;padding:10px 12px}
+.operations-findings li strong{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:#765520;margin-bottom:3px}
+.operations-findings li span{display:block;font-size:11px;line-height:1.5;color:#665c49}
+@media(max-width:720px){
+  .operations-meeting-card,.operations-action-card,.operations-report{padding:14px}
+  .operations-agenda-input{grid-template-columns:1fr}
+  .attendance-row{grid-template-columns:minmax(0,1fr) 125px}
+  .operations-community-filter{align-items:stretch}
+  .operations-community-filter select{width:100%;min-width:0}
+}

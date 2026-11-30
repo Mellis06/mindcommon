@@ -76,3 +76,18 @@ Measures should be agreed with affected communities and must not create pressure
 - [x] Record the active policy version on formal governance decisions.
 - [ ] Co-design policy defaults, membership criteria, decision methods, appeal rules, and adoption evidence with each participating community.
 - [ ] Add independent accessibility, privacy, safeguarding, legal, ethics, and security review before any real-world use.
+
+
+## Stage 2d — Governance operations and transparency
+
+- [x] Add meeting proposal and schedule workflows.
+- [x] Add community-policy-controlled agenda and minimum notice checks.
+- [x] Add restricted individual attendance records and aggregate member views.
+- [x] Require a complete active-member roster before finalising attendance.
+- [x] Add public minutes summaries and policy-controlled meeting completion.
+- [x] Add meeting-linked resolutions with historical decision-method and agenda checks.
+- [x] Add action assignment to active community members, due dates, and progress history.
+- [x] Add community operations summaries and policy-version-aware workflow findings.
+- [ ] Add database-backed integration tests and browser end-to-end tests for all moderator/member roles.
+- [ ] Co-design meeting notice, attendance, minutes publication, action ownership and reporting procedures with participating communities.
+- [ ] Complete independent accessibility, privacy, safeguarding, legal, ethics and security reviews before real-world use.

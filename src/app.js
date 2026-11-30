@@ -31,6 +31,13 @@
     governanceDecisions: [],
     governanceAppeals: [],
     communityPolicies: [],
+    operationsMeetings: [],
+    operationsResolutions: [],
+    operationsActions: [],
+    operationsCommunityKey: "",
+    operationsMembers: [],
+    operationsAttendance: {},
+    operationsReport: null,
     adminUsers: [],
     adminPagination: { page: 1, pages: 1, total: 0, limit: 25 },
     adminSearch: "",
@@ -60,6 +67,14 @@
   function initials(name) {
     return String(name || "M").trim().split(/\s+/).slice(0, 2)
       .map(part => part.charAt(0).toUpperCase()).join("");
+  }
+
+  function toDateTimeLocal(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 16);
   }
 
   async function api(path, options) {
@@ -177,7 +192,10 @@
       api("/representation/conflicts"),
       api("/representation/decisions"),
       api("/representation/appeals"),
-      api("/community-policies")
+      api("/community-policies"),
+      api("/operations/meetings"),
+      api("/operations/resolutions"),
+      api("/operations/actions")
     ]);
     state.consents = Array.isArray(results[0] && results[0].records) ? results[0].records : [];
     state.requests = Array.isArray(results[1] && results[1].requests) ? results[1].requests : [];
@@ -189,6 +207,9 @@
     state.governanceDecisions = Array.isArray(results[7] && results[7].decisions) ? results[7].decisions : [];
     state.governanceAppeals = Array.isArray(results[8] && results[8].appeals) ? results[8].appeals : [];
     state.communityPolicies = Array.isArray(results[9] && results[9].policies) ? results[9].policies : [];
+    state.operationsMeetings = Array.isArray(results[10] && results[10].meetings) ? results[10].meetings : [];
+    state.operationsResolutions = Array.isArray(results[11] && results[11].resolutions) ? results[11].resolutions : [];
+    state.operationsActions = Array.isArray(results[12] && results[12].actions) ? results[12].actions : [];
   }
 
   function statusPill(status) {
@@ -654,6 +675,21 @@
       const appeal = configuration.appeals.enabled
         ? (configuration.appeals.windowDays ? configuration.appeals.windowDays + "-day appeal window" : "Appeals enabled; no fixed deadline")
         : "Appeals disabled for new decisions under this version";
+      const operations = {
+        agendaRequired: true,
+        minutesRequired: true,
+        attendanceRecordRequired: true,
+        resolutionsRequireAgendaItem: true,
+        minimumMeetingNoticeHours: 24,
+        ...(configuration.operations || {})
+      };
+      const operationsText = [
+        operations.agendaRequired ? "agenda required" : "agenda optional",
+        operations.minutesRequired ? "minutes required" : "minutes optional",
+        operations.attendanceRecordRequired ? "attendance register required" : "attendance register optional",
+        operations.resolutionsRequireAgendaItem ? "resolutions linked to agenda" : "agenda link optional",
+        operations.minimumMeetingNoticeHours === null ? "no minimum notice" : operations.minimumMeetingNoticeHours + "h minimum notice"
+      ].join(" · ");
       return '<dl class="policy-facts">' +
         '<div><dt>Membership</dt><dd>' + escapeHtml(membershipMode) + '</dd></div>' +
         '<div><dt>Eligible participation types</dt><dd>' + escapeHtml(types) + '</dd></div>' +
@@ -661,6 +697,7 @@
         '<div><dt>Nomination and term</dt><dd>' + (configuration.representation.selfNominationAllowed ? "Self-nomination enabled" : "Self-nomination disabled") + ' · ' + escapeHtml(term) + '</dd></div>' +
         '<div><dt>Decision methods</dt><dd>' + escapeHtml(decisions) + '</dd></div>' +
         '<div><dt>Appeals</dt><dd>' + escapeHtml(appeal) + '</dd></div>' +
+        '<div><dt>Meeting operations</dt><dd>' + escapeHtml(operationsText) + '</dd></div>' +
         '</dl><p class="policy-eligibility">' + escapeHtml(configuration.membership.eligibilityStatement) + '</p>' +
         '<p class="field-hint">' + escapeHtml(configuration.decisionMaking.processDescription) + '</p>' +
         '<p class="policy-safeguard">Mandatory safeguards: conflict-of-interest declaration and independent review remain enabled.</p>';
@@ -721,7 +758,12 @@
     const existingForSelected = selectedMembership
       ? state.communityPolicies.find(policy => policy.communityKey === selectedMembership.communityKey)
       : null;
-    const initial = existingForSelected?.activeConfiguration || defaultConfiguration;
+    const savedConfiguration = existingForSelected?.activeConfiguration || {};
+    const initial = {
+      ...defaultConfiguration,
+      ...savedConfiguration,
+      operations: { ...defaultConfiguration.operations, ...(savedConfiguration.operations || {}) }
+    };
     const memberOptions = activeMemberships.map((membership, index) =>
       '<option value="' + escapeHtml(membership.communityKey) + '"' + (index === 0 ? " selected" : "") + '>' +
       escapeHtml(membership.communityName) + '</option>'
@@ -746,6 +788,12 @@
         '<div class="span-2"><h3>Appeals</h3></div>' +
         '<div class="span-2"><label class="policy-check"><input type="checkbox" name="appealsEnabled"' + (initial.appeals.enabled ? " checked" : "") + '> Allow appeals against eligible governance decisions</label></div>' +
         '<div><label for="policy-appeal-window">Appeal window (days)</label><input id="policy-appeal-window" type="number" name="appealWindowDays" min="1" max="365" value="' + (initial.appeals.windowDays ?? "") + '" placeholder="No fixed deadline"></div>' +
+        '<div class="span-2"><h3>Meeting and accountability rules</h3><p class="field-hint">These rules are checked when meetings are scheduled, attendance is finalised, minutes are published and resolutions are recorded.</p></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="agendaRequired"' + (initial.operations.agendaRequired ? " checked" : "") + '> Require a published agenda for meetings</label></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="minutesRequired"' + (initial.operations.minutesRequired ? " checked" : "") + '> Require a public minutes summary before completing a meeting</label></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="attendanceRecordRequired"' + (initial.operations.attendanceRecordRequired ? " checked" : "") + '> Require a finalised attendance register before completing a meeting</label></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="resolutionsRequireAgendaItem"' + (initial.operations.resolutionsRequireAgendaItem ? " checked" : "") + '> Require each resolution to refer to a published agenda item</label></div>' +
+        '<div><label for="policy-meeting-notice">Minimum meeting notice (hours)</label><input id="policy-meeting-notice" type="number" name="minimumMeetingNoticeHours" min="0" max="720" value="' + (initial.operations.minimumMeetingNoticeHours ?? "") + '" placeholder="24"></div>' +
         '<div class="span-2"><div class="policy-safeguard"><strong>Mandatory safeguards</strong><p>Conflict-of-interest declarations and independent review remain required. These protections cannot be disabled in this prototype.</p></div></div>' +
         '<div class="span-2"><label for="policy-rationale">Why is this policy being proposed or changed?</label><textarea id="policy-rationale" name="rationale" rows="3" minlength="30" maxlength="1200" required placeholder="Describe the community need and how the proposed rules were developed."></textarea></div>' +
         '<div class="span-2 form-footer"><p class="field-hint">Submitting creates a pending version. A different authorised reviewer must record the community adoption method and public summary before it becomes active.</p><button class="btn" type="submit">Submit policy proposal</button></div>' +
@@ -758,6 +806,230 @@
       '<div class="section-head"><div><h2>Community policy register</h2><p>' + state.communityPolicies.length + ' community policy record(s) visible to your account.</p></div></div>' +
       (cards || '<div class="panel empty-panel">No community-specific policy records yet. An active member can propose the first version.</div>') +
       '<div class="callout"><p>Membership eligibility statements are published guidance, not automated identity verification. Decision methods and selection descriptions are recorded as declared processes; the software does not verify elections, consensus, or community representation.</p></div>';
+  }
+
+  function viewOperations() {
+    const moderator = ["reviewer", "admin"].includes(state.user.role);
+    const communityMap = new Map();
+    if (moderator) {
+      state.communityPolicies.forEach(policy => communityMap.set(policy.communityKey, {
+        communityKey: policy.communityKey,
+        communityName: policy.communityName
+      }));
+    }
+    state.memberships.filter(item => item.status === "active").forEach(membership => {
+      if (!communityMap.has(membership.communityKey)) {
+        communityMap.set(membership.communityKey, {
+          communityKey: membership.communityKey,
+          communityName: membership.communityName
+        });
+      }
+    });
+    const communities = Array.from(communityMap.values()).sort((a, b) => a.communityName.localeCompare(b.communityName));
+    const selectedKey = communities.some(item => item.communityKey === state.operationsCommunityKey)
+      ? state.operationsCommunityKey
+      : (communities[0] ? communities[0].communityKey : "");
+    const selectedCommunity = communities.find(item => item.communityKey === selectedKey);
+    const policy = state.communityPolicies.find(item => item.communityKey === selectedKey);
+    const configuration = policy?.activeConfiguration || {};
+    const operationsPolicy = {
+      agendaRequired: true,
+      minutesRequired: true,
+      attendanceRecordRequired: true,
+      resolutionsRequireAgendaItem: true,
+      minimumMeetingNoticeHours: 24,
+      ...(configuration.operations || {})
+    };
+    const allowedDecisionMethods = configuration.decisionMaking?.allowedMethods ||
+      ["deliberation", "consensus", "election", "appointment", "other"];
+    const policyConfigurationForVersion = (version) => {
+      if (!policy || !version) return null;
+      if (Number(policy.activeVersion) === Number(version)) return policy.activeConfiguration || null;
+      const entry = (policy.history || []).find(item => Number(item.version) === Number(version));
+      return entry ? entry.configuration : null;
+    };
+    const members = state.operationsMembers;
+    const meetings = state.operationsMeetings.filter(item => item.communityKey === selectedKey);
+    const resolutions = state.operationsResolutions.filter(item => item.communityKey === selectedKey);
+    const actions = state.operationsActions.filter(item => item.communityKey === selectedKey);
+    const report = state.operationsReport && state.operationsReport.communityKey === selectedKey
+      ? state.operationsReport
+      : null;
+
+    const communitySelect = '<label for="operations-community">Community</label><select id="operations-community" data-operations-community>' +
+      communities.map(item => '<option value="' + escapeHtml(item.communityKey) + '"' +
+        (item.communityKey === selectedKey ? " selected" : "") + '>' + escapeHtml(item.communityName) + '</option>').join("") +
+      '</select>';
+
+    const agendaInputs = [1, 2, 3, 4].map(index =>
+      '<div class="operations-agenda-input"><label>Agenda item ' + index + (index === 1 && operationsPolicy.agendaRequired ? ' (required)' : ' (optional)') + '</label>' +
+      '<input name="agendaTitle' + index + '" minlength="5" maxlength="140"' + (index === 1 && operationsPolicy.agendaRequired ? ' required' : '') + ' placeholder="Agenda item title">' +
+      '<input name="agendaDescription' + index + '" maxlength="600" placeholder="Short description (optional)"></div>'
+    ).join("");
+
+    const meetingForm = selectedCommunity
+      ? '<section class="panel"><div class="section-head"><div><h2>Propose a governance meeting</h2><p>Keep meeting details and agenda public-safe. Do not include personal or health case information.</p></div></div>' +
+        '<form id="operations-meeting-form" class="form-grid">' +
+        '<div class="span-2"><label>Community</label><input value="' + escapeHtml(selectedCommunity.communityName) + '" disabled></div>' +
+        '<div class="span-2"><label for="ops-meeting-title">Meeting title</label><input id="ops-meeting-title" name="title" minlength="8" maxlength="160" required placeholder="e.g. Community data governance meeting"></div>' +
+        '<div class="span-2"><label for="ops-meeting-purpose">Purpose and expected discussion</label><textarea id="ops-meeting-purpose" name="purpose" rows="3" minlength="30" maxlength="1200" required placeholder="Explain the purpose of the meeting and what members should prepare."></textarea></div>' +
+        '<div><label for="ops-meeting-start">Proposed start</label><input id="ops-meeting-start" name="startsAt" type="datetime-local" required></div>' +
+        '<div><label for="ops-meeting-end">Proposed end</label><input id="ops-meeting-end" name="endsAt" type="datetime-local" required></div>' +
+        '<div><label for="ops-meeting-format">Format</label><select id="ops-meeting-format" name="format"><option value="online">Online</option><option value="in-person">In person</option><option value="hybrid">Hybrid</option></select></div>' +
+        '<div><label for="ops-meeting-venue">Venue or joining details</label><input id="ops-meeting-venue" name="venueDetails" maxlength="300" placeholder="Public venue details or joining instructions"></div>' +
+        '<div class="span-2"><h3>Proposed agenda</h3><p class="field-hint">' + (operationsPolicy.agendaRequired ? "The active policy requires at least one agenda item." : "Agenda items are optional under the active policy.") + '</p>' +
+        agendaInputs + '</div>' +
+        '<div class="span-2 form-footer"><p class="field-hint">Members submit proposals for review. Authorised reviewers/admins can schedule a meeting directly. The active policy version is recorded with the meeting.</p><button class="btn" type="submit">Submit meeting proposal</button></div>' +
+        '</form></section>'
+      : '<div class="panel empty-panel">Join an active community to propose and manage governance meetings.</div>';
+
+    const meetingCards = meetings.map(meeting => {
+      const attendance = state.operationsAttendance[meeting.id];
+      const attendanceRows = attendance && Array.isArray(attendance.records)
+        ? attendance.records
+        : [];
+      const attendanceMap = new Map(attendanceRows.map(row => [row.userId, row.status]));
+      const resolutionsForMeeting = resolutions.filter(item => item.meetingId === meeting.id);
+
+      const scheduleForm = moderator && meeting.status === "proposed"
+        ? '<form class="operations-inline-form" data-schedule-meeting="' + escapeHtml(meeting.id) + '">' +
+          '<strong>Review and schedule</strong>' +
+          '<label>Start time</label><input type="datetime-local" name="startsAt" value="' + escapeHtml(toDateTimeLocal(meeting.startsAt)) + '" required>' +
+          '<label>End time</label><input type="datetime-local" name="endsAt" value="' + escapeHtml(toDateTimeLocal(meeting.endsAt)) + '" required>' +
+          '<label>Format</label><select name="format"><option value="online"' + (meeting.format === "online" ? " selected" : "") + '>Online</option><option value="in-person"' + (meeting.format === "in-person" ? " selected" : "") + '>In person</option><option value="hybrid"' + (meeting.format === "hybrid" ? " selected" : "") + '>Hybrid</option></select>' +
+          '<label>Venue or joining details</label><input name="venueDetails" maxlength="300" value="' + escapeHtml(meeting.venueDetails || "") + '">' +
+          '<button class="btn" type="submit">Schedule meeting</button></form>'
+        : "";
+
+      const attendancePanel = moderator && meeting.status === "scheduled"
+        ? '<div class="operations-attendance"><div class="record-head"><div><strong>Attendance register</strong><small>' +
+          (meeting.attendanceFinalizedAt ? "Finalised " + escapeHtml(formatDate(meeting.attendanceFinalizedAt)) : "Record each active community member before finalising") +
+          '</small></div><button type="button" class="btn secondary" data-load-attendance="' + escapeHtml(meeting.id) + '">' +
+          (attendance ? "Refresh register" : "Manage attendance") + '</button></div>' +
+          (attendance ? '<form class="operations-inline-form" data-meeting-attendance="' + escapeHtml(meeting.id) + '">' +
+            (members.map(member => '<label class="attendance-row"><span>' + escapeHtml(member.name) + '</span><select data-attendance-user="' + escapeHtml(member.userId) + '" name="attendance_' + escapeHtml(member.userId) + '">' +
+              ['present','apology','absent','observer'].map(value => '<option value="' + value + '"' +
+                ((attendanceMap.get(member.userId) || "absent") === value ? " selected" : "") + '>' +
+                value.charAt(0).toUpperCase() + value.slice(1) + '</option>').join("") + '</select></label>'
+            ).join("")) +
+            '<button class="btn" type="submit">Save and finalise attendance</button></form>'
+            : '<p class="field-hint">Load the register to record the attendance status of each active member.</p>') +
+          (attendance && attendance.counts ? '<p class="field-hint">Recorded: ' + Number(attendance.counts.total) +
+            ' · Present: ' + Number(attendance.counts.present) + ' · Apologies: ' + Number(attendance.counts.apology) +
+            ' · Absent: ' + Number(attendance.counts.absent) + ' · Observers: ' + Number(attendance.counts.observer) + '</p>' : '') +
+          '</div>'
+        : "";
+
+      const minutesForm = moderator && meeting.status === "scheduled"
+        ? '<form class="operations-inline-form" data-meeting-minutes="' + escapeHtml(meeting.id) + '">' +
+          '<strong>Complete meeting and publish minutes</strong><label>Public minutes summary' +
+          (operationsPolicy.minutesRequired ? ' (required)' : ' (optional)') + '</label>' +
+          '<textarea name="minutesSummary" rows="4" maxlength="5000"' + (operationsPolicy.minutesRequired ? ' minlength="40" required' : '') +
+          ' placeholder="Summarise the discussion, decisions, unresolved questions and next steps. Do not include names or personal/health case details."></textarea>' +
+          '<button class="btn" type="submit">Publish minutes and complete meeting</button></form>'
+        : "";
+
+      const agenda = (meeting.agendaItems || []).map((item, index) =>
+        '<li><strong>' + (index + 1) + '. ' + escapeHtml(item.title) + '</strong>' +
+        (item.description ? '<span>' + escapeHtml(item.description) + '</span>' : '') + '</li>'
+      ).join("");
+
+      const meetingPolicyConfiguration = policyConfigurationForVersion(meeting.policyVersion);
+      const meetingDecisionMethods = meetingPolicyConfiguration?.decisionMaking?.allowedMethods ||
+        ["deliberation", "consensus", "election", "appointment", "other"];
+      const resolutionForm = moderator && meeting.status === "completed"
+        ? '<form class="operations-inline-form" data-meeting-resolution="' + escapeHtml(meeting.id) + '">' +
+          '<strong>Record a resolution</strong><label>Related agenda item' +
+          (operationsPolicy.resolutionsRequireAgendaItem ? ' (required)' : ' (optional)') + '</label>' +
+          '<select name="agendaItemTitle"><option value="">Select agenda item</option>' +
+          (meeting.agendaItems || []).map(item => '<option value="' + escapeHtml(item.title) + '">' + escapeHtml(item.title) + '</option>').join("") +
+          '</select><label>Resolution title</label><input name="title" minlength="8" maxlength="160" required>' +
+          '<label>Public resolution summary</label><textarea name="publicSummary" rows="3" minlength="30" maxlength="1800" required placeholder="Record what the community decided, deferred or referred."></textarea>' +
+          '<label>Decision method</label><select name="decisionMethod">' +
+          meetingDecisionMethods.map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(method) + '</option>').join("") + '</select>' +
+          '<label>Outcome</label><select name="outcome"><option value="adopted">Adopted</option><option value="deferred">Deferred</option><option value="not-adopted">Not adopted</option><option value="referred">Referred for further work</option></select>' +
+          '<button class="btn" type="submit">Record resolution</button></form>'
+        : "";
+
+      const resolutionCards = resolutionsForMeeting.map(resolution => {
+        const actionForm = moderator && resolution.outcome !== "not-adopted"
+          ? '<form class="operations-inline-form" data-create-action="' + escapeHtml(resolution.id) + '">' +
+            '<strong>Assign follow-up action</strong><label>Action owner</label><select name="ownerUserId" required>' +
+            members.map(member => '<option value="' + escapeHtml(member.userId) + '">' + escapeHtml(member.name) + '</option>').join("") +
+            '</select><label>Action title</label><input name="title" minlength="8" maxlength="160" required>' +
+            '<label>What needs to be done?</label><textarea name="description" rows="2" minlength="20" maxlength="1200" required></textarea>' +
+            '<label>Due date</label><input type="datetime-local" name="dueAt" required>' +
+            '<button class="btn secondary" type="submit">Assign action</button></form>'
+          : "";
+        return '<article class="resolution-card"><div class="record-head"><div><h4>' + escapeHtml(resolution.title) + '</h4><small>' +
+          (resolution.agendaItemTitle ? 'Agenda: ' + escapeHtml(resolution.agendaItemTitle) + ' · ' : '') +
+          escapeHtml(resolution.decisionMethod) + ' · Policy v' + Number(resolution.policyVersion) + '</small></div>' +
+          statusPill(resolution.outcome) + '</div><p>' + escapeHtml(resolution.publicSummary) + '</p>' +
+          actionForm + '</article>';
+      }).join("");
+
+      return '<article class="operations-meeting-card"><div class="record-head"><div><span class="eyebrow">' +
+        escapeHtml(meeting.communityName) + ' · Policy v' + Number(meeting.policyVersion) + '</span><h3>' +
+        escapeHtml(meeting.title) + '</h3><small>' + escapeHtml(formatDate(meeting.startsAt)) + ' – ' +
+        escapeHtml(formatDate(meeting.endsAt)) + ' · ' + escapeHtml(meeting.format) + '</small></div>' +
+        statusPill(meeting.status) + '</div>' +
+        '<p class="record-description">' + escapeHtml(meeting.purpose) + '</p>' +
+        (meeting.venueDetails ? '<p class="field-hint">Venue / access: ' + escapeHtml(meeting.venueDetails) + '</p>' : '') +
+        '<div class="operations-agenda"><strong>Agenda</strong><ol>' + (agenda || '<li>No agenda items recorded.</li>') + '</ol></div>' +
+        (meeting.minutesSummary ? '<div class="operations-minutes"><strong>Published minutes</strong><p>' + escapeHtml(meeting.minutesSummary) + '</p></div>' : '') +
+        '<p class="field-hint">Attendance recorded: ' + Number(meeting.attendanceCounts?.total || 0) +
+        (meeting.attendanceFinalizedAt ? ' · Finalised' : ' · Not finalised') + '</p>' +
+        scheduleForm + attendancePanel + minutesForm + resolutionForm +
+        (resolutionCards ? '<div class="operations-resolutions"><strong>Resolutions</strong>' + resolutionCards + '</div>' : '') +
+        ((moderator || meeting.createdByMe) && ["proposed", "scheduled"].includes(meeting.status)
+          ? '<form class="operations-inline-form" data-cancel-meeting="' + escapeHtml(meeting.id) + '">' +
+            '<label>Reason for cancellation</label><input name="note" minlength="20" maxlength="800" required placeholder="Explain why this meeting will not proceed">' +
+            '<button class="btn danger" type="submit">Cancel meeting</button></form>' : '') +
+        '</article>';
+    }).join("");
+
+    const actionCards = actions.map(action => {
+      const canUpdate = Boolean(action.canUpdate);
+      const updateForm = canUpdate
+        ? '<form class="operations-action-update" data-update-action="' + escapeHtml(action.id) + '">' +
+          '<label>Update status</label><select name="status">' +
+          (action.canModerate ? ['open','in-progress','blocked','completed','cancelled'] : ['open','in-progress','blocked','completed']).map(status => '<option value="' + status + '"' +
+            (status === action.status ? " selected" : "") + '>' + status.replace("-", " ") + '</option>').join("") +
+          '</select><label>Progress update</label><textarea name="note" minlength="20" maxlength="800" rows="2" required placeholder="Record what changed, what is blocked or how it was completed."></textarea>' +
+          '<button class="btn secondary" type="submit">Save progress update</button></form>'
+        : "";
+      return '<article class="operations-action-card"><div class="record-head"><div><h3>' + escapeHtml(action.title) + '</h3><small>Owner: ' +
+        escapeHtml(action.ownerName) + ' · Due ' + escapeHtml(formatDate(action.dueAt)) + '</small></div>' + statusPill(action.status) + '</div>' +
+        '<p>' + escapeHtml(action.description) + '</p>' +
+        (action.latestUpdate ? '<div class="operations-minutes"><strong>Latest update · ' + escapeHtml(formatDate(action.latestUpdate.updatedAt)) +
+          '</strong><p>' + escapeHtml(action.latestUpdate.note) + '</p></div>' : '') +
+        updateForm + '</article>';
+    }).join("");
+
+    const reportPanel = report
+      ? '<section class="operations-report"><div class="section-head"><div><h2>Operations and policy compliance report</h2><p>Generated ' + escapeHtml(formatDate(report.generatedAt)) +
+        ' · Active policy v' + Number(report.activePolicyVersion) + '</p></div>' + statusPill(report.compliance.status) + '</div>' +
+        '<div class="grid operations-metrics">' +
+        '<article class="stat"><div class="label">Meetings</div><div class="value">' + Number(report.meetingCounts.total) + '</div><div class="hint">' + Number(report.meetingCounts.completed) + ' completed · ' + Number(report.meetingCounts.scheduled) + ' scheduled</div></article>' +
+        '<article class="stat"><div class="label">Resolutions</div><div class="value">' + Object.values(report.resolutionCounts).reduce((sum, value) => sum + Number(value), 0) + '</div><div class="hint">' + Number(report.resolutionCounts.adopted) + ' adopted · ' + Number(report.resolutionCounts.deferred) + ' deferred</div></article>' +
+        '<article class="stat"><div class="label">Action items</div><div class="value">' + Object.values(report.actionCounts).reduce((sum, value) => sum + Number(value), 0) + '</div><div class="hint">' + Number(report.overdueActions) + ' overdue</div></article>' +
+        '</div><div class="operations-findings"><strong>Policy checks (' + report.compliance.findings.length + ' finding(s))</strong>' +
+        (report.compliance.findings.length
+          ? '<ul>' + report.compliance.findings.map(finding => '<li><strong>' + escapeHtml(finding.code.replaceAll("_", " ")) + '</strong><span>' +
+            escapeHtml(finding.message) + '</span></li>').join("") + '</ul>'
+          : '<p class="field-hint">No issues were detected by the current operational checks.</p>') +
+        '</div><p class="field-hint">These are workflow checks against the recorded policy versions. They are not a legal compliance certification or proof that a community process was legitimate.</p></section>'
+      : '<section class="panel empty-panel">Choose a community and load its operations report to see meeting, resolution, action and policy-check summaries.</section>';
+
+    return '<div class="governance-disclaimer"><strong>Community governance operations</strong><p>This workspace records meetings, public minutes, attendance, resolutions and accountable follow-up actions. Individual attendance details are restricted to authorised reviewers/admins. Members see aggregate attendance counts. Do not include personal or mental-health case details in agendas, minutes, resolutions or action notes.</p></div>' +
+      '<div class="section-head"><div><h2>Operations workspace</h2><p>Choose a community to manage its meetings and follow-up work.</p></div><button class="btn secondary" type="button" data-action="refresh-operations">Refresh workspace</button></div>' +
+      (communities.length ? '<div class="operations-community-filter">' + communitySelect + '<span class="field-hint">Published policy: v' + Number(policy?.activeVersion || 0) + '</span></div>' : '<div class="panel empty-panel">No community memberships or published community policies are available to this account.</div>') +
+      meetingForm +
+      '<div class="section-head"><div><h2>Meetings</h2><p>' + meetings.length + ' meeting record(s) for this community.</p></div></div>' +
+      (meetingCards || '<div class="panel empty-panel">No meetings have been proposed or scheduled yet.</div>') +
+      '<div class="section-head"><div><h2>Action register</h2><p>' + actions.length + ' tracked action item(s), including current progress.</p></div></div>' +
+      (actionCards || '<div class="panel empty-panel">No actions have been assigned from community resolutions yet.</div>') +
+      reportPanel;
   }
 
   function viewDecisions() {
@@ -868,6 +1140,7 @@
     representation: { title: "Community representation", render: viewRepresentation },
     policies: { title: "Governance policies", render: viewPolicies },
     decisions: { title: "Decision register & appeals", render: viewDecisions },
+    operations: { title: "Meetings & operations", render: viewOperations },
     users: { title: "User management", render: viewUsers },
     "change-password": { title: "Change password", render: viewChangePassword }
   };
@@ -1130,12 +1403,24 @@
         processDescription: "The community should explain how decisions are discussed, who participates, how reasons are recorded, and how disagreement is handled."
       },
       conflicts: { declarationRequired: true, independentReviewRequired: true },
-      appeals: { enabled: true, windowDays: null }
+      appeals: { enabled: true, windowDays: null },
+      operations: {
+        agendaRequired: true,
+        minutesRequired: true,
+        attendanceRecordRequired: true,
+        resolutionsRequireAgendaItem: true,
+        minimumMeetingNoticeHours: 24
+      }
     };
   }
 
   function populateCommunityPolicyForm(form, configuration) {
-    const config = configuration || defaultCommunityPolicyConfiguration();
+    const defaults = defaultCommunityPolicyConfiguration();
+    const config = {
+      ...defaults,
+      ...(configuration || {}),
+      operations: { ...defaults.operations, ...((configuration && configuration.operations) || {}) }
+    };
     const setValue = (name, value) => {
       const field = form.elements.namedItem(name);
       if (field) field.value = value === null || value === undefined ? "" : String(value);
@@ -1163,6 +1448,218 @@
     setValue("processDescription", config.decisionMaking.processDescription);
     setChecked("appealsEnabled", config.appeals.enabled);
     setValue("appealWindowDays", config.appeals.windowDays);
+    setChecked("agendaRequired", config.operations.agendaRequired);
+    setChecked("minutesRequired", config.operations.minutesRequired);
+    setChecked("attendanceRecordRequired", config.operations.attendanceRecordRequired);
+    setChecked("resolutionsRequireAgendaItem", config.operations.resolutionsRequireAgendaItem);
+    setValue("minimumMeetingNoticeHours", config.operations.minimumMeetingNoticeHours);
+  }
+
+  function defaultOperationsCommunityKey() {
+    if (state.operationsCommunityKey) return state.operationsCommunityKey;
+    const moderator = ["reviewer", "admin"].includes(state.user?.role);
+    if (moderator && state.communityPolicies.length) return state.communityPolicies[0].communityKey;
+    const membership = state.memberships.find(item => item.status === "active");
+    return membership ? membership.communityKey : "";
+  }
+
+  async function loadOperationsContext(communityKey) {
+    const key = String(communityKey || "").trim().toLocaleLowerCase();
+    state.operationsCommunityKey = key;
+    if (!key) {
+      state.operationsMembers = [];
+      state.operationsReport = null;
+      return;
+    }
+    const [members, report] = await Promise.all([
+      api("/operations/members?communityKey=" + encodeURIComponent(key)),
+      api("/operations/reports/" + encodeURIComponent(key))
+    ]);
+    state.operationsMembers = Array.isArray(members.members) ? members.members : [];
+    state.operationsReport = report.report || null;
+  }
+
+  async function refreshOperations(message) {
+    try {
+      await loadData();
+      if (state.operationsCommunityKey) await loadOperationsContext(state.operationsCommunityKey);
+      render();
+      if (message) flash(message);
+    } catch (error) {
+      handleApiError(error);
+    }
+  }
+
+  async function loadMeetingAttendance(meetingId) {
+    const result = await api("/operations/meetings/" + encodeURIComponent(meetingId) + "/attendance");
+    state.operationsAttendance = {
+      ...state.operationsAttendance,
+      [meetingId]: result
+    };
+  }
+
+  function formDateToIso(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) throw new Error("Enter a valid date and time.");
+    return date.toISOString();
+  }
+
+  function collectAgendaItems(values) {
+    const items = [];
+    for (let index = 1; index <= 4; index += 1) {
+      const title = String(values.get("agendaTitle" + index) || "").trim();
+      const description = String(values.get("agendaDescription" + index) || "").trim();
+      if (title) items.push({ title, description });
+    }
+    return items;
+  }
+
+  async function submitOperationsMeeting(form) {
+    const values = new FormData(form);
+    const body = {
+      communityName: (state.communityPolicies.find(item => item.communityKey === state.operationsCommunityKey) ||
+        state.memberships.find(item => item.communityKey === state.operationsCommunityKey) || {}).communityName || state.operationsCommunityKey,
+      title: values.get("title"),
+      purpose: values.get("purpose"),
+      startsAt: formDateToIso(values.get("startsAt")),
+      endsAt: formDateToIso(values.get("endsAt")),
+      format: values.get("format"),
+      venueDetails: values.get("venueDetails"),
+      agendaItems: collectAgendaItems(values)
+    };
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings", { method: "POST", body });
+      await refreshOperations("Meeting proposal submitted.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function scheduleOperationsMeeting(form) {
+    const values = new FormData(form);
+    const body = {
+      startsAt: formDateToIso(values.get("startsAt")),
+      endsAt: formDateToIso(values.get("endsAt")),
+      format: values.get("format"),
+      venueDetails: values.get("venueDetails")
+    };
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings/" + encodeURIComponent(form.dataset.scheduleMeeting) + "/schedule", { method: "POST", body });
+      await refreshOperations("Meeting scheduled under the active community policy.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function cancelOperationsMeeting(form) {
+    const values = new FormData(form);
+    if (!window.confirm("Cancel this community meeting? The cancellation reason will remain in the record.")) return;
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings/" + encodeURIComponent(form.dataset.cancelMeeting) + "/cancel", {
+        method: "POST",
+        body: { note: values.get("note") }
+      });
+      await refreshOperations("Meeting cancelled.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function saveOperationsAttendance(form) {
+    const records = $("[data-attendance-user]", form).map(field => ({
+      userId: field.dataset.attendanceUser,
+      status: field.value
+    }));
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings/" + encodeURIComponent(form.dataset.meetingAttendance) + "/attendance", {
+        method: "POST",
+        body: { records }
+      });
+      await refreshOperations("Attendance register saved and finalised.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function completeOperationsMeeting(form) {
+    const values = new FormData(form);
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings/" + encodeURIComponent(form.dataset.meetingMinutes) + "/minutes", {
+        method: "POST",
+        body: { minutesSummary: values.get("minutesSummary") }
+      });
+      await refreshOperations("Meeting completed and minutes recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function submitOperationsResolution(form) {
+    const values = new FormData(form);
+    const body = {
+      agendaItemTitle: values.get("agendaItemTitle"),
+      title: values.get("title"),
+      publicSummary: values.get("publicSummary"),
+      decisionMethod: values.get("decisionMethod"),
+      outcome: values.get("outcome")
+    };
+    setBusy(form, true);
+    try {
+      await api("/operations/meetings/" + encodeURIComponent(form.dataset.meetingResolution) + "/resolutions", { method: "POST", body });
+      await refreshOperations("Community resolution recorded.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function createOperationsAction(form) {
+    const values = new FormData(form);
+    const body = {
+      ownerUserId: values.get("ownerUserId"),
+      title: values.get("title"),
+      description: values.get("description"),
+      dueAt: formDateToIso(values.get("dueAt"))
+    };
+    setBusy(form, true);
+    try {
+      await api("/operations/resolutions/" + encodeURIComponent(form.dataset.createAction) + "/actions", { method: "POST", body });
+      await refreshOperations("Follow-up action assigned.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
+  }
+
+  async function updateOperationsAction(form) {
+    const values = new FormData(form);
+    const body = { status: values.get("status"), note: values.get("note") };
+    setBusy(form, true);
+    try {
+      await api("/operations/actions/" + encodeURIComponent(form.dataset.updateAction) + "/update", { method: "POST", body });
+      await refreshOperations("Action progress updated.");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setBusy(form, false);
+    }
   }
 
   async function refreshRepresentation(message) {
@@ -1409,6 +1906,13 @@
       appeals: {
         enabled: appealsEnabled,
         windowDays: appealsEnabled ? readNumber("appealWindowDays") : null
+      },
+      operations: {
+        agendaRequired: values.get("agendaRequired") === "on",
+        minutesRequired: values.get("minutesRequired") === "on",
+        attendanceRecordRequired: values.get("attendanceRecordRequired") === "on",
+        resolutionsRequireAgendaItem: values.get("resolutionsRequireAgendaItem") === "on",
+        minimumMeetingNoticeHours: readNumber("minimumMeetingNoticeHours")
       }
     };
     const body = {
@@ -1540,7 +2044,17 @@
   }
 
 
-  document.addEventListener("change", event => {
+  document.addEventListener("change", async event => {
+    const operationsCommunity = event.target.closest('select[data-operations-community]');
+    if (operationsCommunity) {
+      try {
+        await loadOperationsContext(operationsCommunity.value);
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
     const policyCommunity = event.target.closest('select[data-policy-community]');
     if (policyCommunity) {
       updatePolicyFormForCommunity(policyCommunity);
@@ -1580,6 +2094,14 @@
         }
       } else {
         state.view = nav.dataset.view;
+        if (nav.dataset.view === "operations") {
+          try {
+            const key = defaultOperationsCommunityKey();
+            if (key) await loadOperationsContext(key);
+          } catch (error) {
+            handleApiError(error);
+          }
+        }
         render();
       }
       return;
@@ -1656,7 +2178,22 @@
       return;
     }
 
+    const loadAttendance = event.target.closest("[data-load-attendance]");
+    if (loadAttendance) {
+      try {
+        await loadMeetingAttendance(loadAttendance.dataset.loadAttendance);
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
     const action = event.target.closest("[data-action]");
+    if (action && action.dataset.action === "refresh-operations") {
+      await refreshOperations("Meetings and operations refreshed.");
+      return;
+    }
     if (action && action.dataset.action === "refresh-representation") {
       await refreshRepresentation("Community representation records refreshed.");
       return;
@@ -1684,6 +2221,14 @@
     else if (form.id === "community-policy-form") await submitCommunityPolicy(form);
     else if (form.matches("[data-policy-activate]")) await activateCommunityPolicy(form);
     else if (form.matches("[data-policy-reject]")) await rejectCommunityPolicy(form);
+    else if (form.id === "operations-meeting-form") await submitOperationsMeeting(form);
+    else if (form.matches("[data-schedule-meeting]")) await scheduleOperationsMeeting(form);
+    else if (form.matches("[data-cancel-meeting]")) await cancelOperationsMeeting(form);
+    else if (form.matches("[data-meeting-attendance]")) await saveOperationsAttendance(form);
+    else if (form.matches("[data-meeting-minutes]")) await completeOperationsMeeting(form);
+    else if (form.matches("[data-meeting-resolution]")) await submitOperationsResolution(form);
+    else if (form.matches("[data-create-action]")) await createOperationsAction(form);
+    else if (form.matches("[data-update-action]")) await updateOperationsAction(form);
     else if (form.id === "membership-form") await submitMembership(form);
     else if (form.matches("[data-membership-review]")) await reviewMembership(form);
     else if (form.matches("[data-nomination-membership]")) await submitNomination(form);
