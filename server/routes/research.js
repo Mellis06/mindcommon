@@ -71,7 +71,6 @@ function publicProposal(proposal, viewer, populated) {
   const countersigner = doc.agreement && doc.agreement.countersignedBy;
   const applicantId = (applicant && applicant._id ? applicant._id : applicant).toString();
   const moderator = isModerator(viewer);
-  const sameCommunity = Boolean(activeMembership);
   const result = {
     id: doc._id.toString(),
     communityName: doc.communityName,
@@ -368,6 +367,9 @@ router.post("/proposals/:id/ethics-evidence", requireRole("reviewer", "admin"), 
     if (!isModerator(req.user) || proposal.submittedBy.toString() === req.user._id.toString()) {
       return res.status(403).json({ error: "INDEPENDENT_ETHICS_RECORDING_REQUIRED", message: "An independent reviewer/admin must record external ethics evidence." });
     }
+    if (!(await activeMembership(req.user._id, proposal.communityKey))) {
+      return res.status(403).json({ error: "COMMUNITY_REVIEW_MEMBERSHIP_REQUIRED", message: "The ethics evidence recorder must have active membership in the community." });
+    }
     if (proposal.status !== "community-approved" || proposal.ethicsReview.recordedBy) {
       return res.status(409).json({ error: "ETHICS_REVIEW_NOT_PENDING", message: "Community approval must be recorded before ethics evidence can be entered." });
     }
@@ -445,6 +447,9 @@ router.post("/proposals/:id/agreement/countersign", requireRole("reviewer", "adm
   try {
     const proposal = await loadProposal(req.params.id);
     if (!proposal) return res.status(404).json({ error: "PROPOSAL_NOT_FOUND", message: "Research proposal not found." });
+    if (!(await activeMembership(req.user._id, proposal.communityKey))) {
+      return res.status(403).json({ error: "COMMUNITY_REVIEW_MEMBERSHIP_REQUIRED", message: "The agreement countersigner must have active membership in the community." });
+    }
     if (proposal.status !== "ethics-cleared" || !proposal.agreement.requesterAcceptedAt || proposal.agreement.countersignedAt) {
       return res.status(409).json({ error: "AGREEMENT_NOT_READY", message: "The proposal sponsor must accept the conditions before an independent moderator countersigns." });
     }
@@ -461,7 +466,8 @@ router.post("/proposals/:id/agreement/countersign", requireRole("reviewer", "adm
       { _id: proposal._id, status: "ethics-cleared", "agreement.requesterAcceptedAt": { $exists: true }, "agreement.countersignedAt": { $exists: false } },
       { $set: {
         "agreement.countersignedBy": req.user._id,
-        "agreement.countersignedAt": new Date()
+        "agreement.countersignedAt": new Date(),
+        "agreement.countersignAcknowledgement": req.validatedBody.acknowledgement
       } },
       { new: true }
     );
@@ -486,6 +492,9 @@ router.post("/proposals/:id/access-review", requireRole("reviewer", "admin"), va
   try {
     const proposal = await loadProposal(req.params.id);
     if (!proposal) return res.status(404).json({ error: "PROPOSAL_NOT_FOUND", message: "Research proposal not found." });
+    if (!(await activeMembership(req.user._id, proposal.communityKey))) {
+      return res.status(403).json({ error: "COMMUNITY_REVIEW_MEMBERSHIP_REQUIRED", message: "The access reviewer must have active membership in the community." });
+    }
     if (proposal.status !== "ethics-cleared" || !proposal.agreement.requesterAcceptedAt || !proposal.agreement.countersignedAt || proposal.accessReview.reviewedBy) {
       return res.status(409).json({ error: "ACCESS_REVIEW_NOT_READY", message: "Community review, external ethics evidence and both agreement acknowledgements are required before access review." });
     }
@@ -557,7 +566,10 @@ router.post("/proposals/:id/activate", requireRole("reviewer", "admin"), async (
 
     const now = new Date();
     const expiresAt = new Date(now.getTime() + duration * 24 * 60 * 60 * 1000);
-    const nextReportDueAt = new Date(now.getTime() + policy.usageReportIntervalDays * 24 * 60 * 60 * 1000);
+    const nextReportDueAt = new Date(Math.min(
+      now.getTime() + policy.usageReportIntervalDays * 24 * 60 * 60 * 1000,
+      expiresAt.getTime()
+    ));
     const claimed = await ResearchProposal.findOneAndUpdate(
       { _id: proposal._id, status: "access-approved" },
       { $set: { status: "active" } },
@@ -801,9 +813,9 @@ router.post("/grants/:id/suspend", requireRole("reviewer", "admin"), validateBod
 router.get("/usage-reports", async (req, res, next) => {
   try {
     const keys = await accessibleCommunityKeys(req.user);
-    const filter = req.user.role === "admin"
-      ? {}
-      : { communityKey: { $in: keys || [] } };
+    const filter = isModerator(req.user)
+      ? (req.user.role === "admin" ? {} : { communityKey: { $in: keys || [] } })
+      : { submittedBy: req.user._id };
     const reports = await ResearchUsageReport.find(filter)
       .sort({ createdAt: -1 })
       .limit(300)
@@ -852,10 +864,15 @@ router.post("/grants/:id/usage-reports", validateBody(researchUsageReportSchema)
     if (new Date(values.periodEnd) > new Date() || new Date(values.periodEnd) < grant.startsAt) {
       return res.status(400).json({ error: "REPORT_PERIOD_INVALID", message: "The reporting period must be completed and fall within the grant period." });
     }
+    const periodStart = new Date(values.periodStart);
+    const periodEnd = new Date(values.periodEnd);
+    if (periodStart < grant.startsAt || periodEnd > grant.expiresAt) {
+      return res.status(400).json({ error: "REPORT_OUTSIDE_GRANT_PERIOD", message: "The usage report must fall entirely within the authorised grant period." });
+    }
     const duplicate = await ResearchUsageReport.findOne({
       grantId: grant._id,
-      periodStart: new Date(values.periodStart),
-      periodEnd: new Date(values.periodEnd)
+      periodStart: { $lt: periodEnd },
+      periodEnd: { $gt: periodStart }
     }).select("_id");
     if (duplicate) return res.status(409).json({ error: "REPORT_ALREADY_SUBMITTED", message: "A report for this exact period has already been submitted." });
 
@@ -866,9 +883,19 @@ router.post("/grants/:id/usage-reports", validateBody(researchUsageReportSchema)
       communityKey: grant.communityKey,
       submittedBy: req.user._id,
       ...values,
-      periodStart: new Date(values.periodStart),
-      periodEnd: new Date(values.periodEnd)
+      periodStart,
+      periodEnd
     });
+
+    const reportPolicy = await getResearchSettings(grant.communityKey, grant.policyVersion);
+    const nextReportDueAt = new Date(Math.min(
+      periodEnd.getTime() + reportPolicy.usageReportIntervalDays * 24 * 60 * 60 * 1000,
+      grant.expiresAt.getTime()
+    ));
+    await ResearchAccessGrant.findOneAndUpdate(
+      { _id: grant._id },
+      { $set: { lastReportAt: new Date(), nextReportDueAt } }
+    );
 
     if (values.incidentReported && grant.status === "active") {
       await ResearchAccessGrant.findOneAndUpdate(
@@ -877,7 +904,7 @@ router.post("/grants/:id/usage-reports", validateBody(researchUsageReportSchema)
           status: "suspended",
           suspendedAt: new Date(),
           suspendedBy: req.user._id,
-          suspensionReason: "Grantee reported a potential incident: " + values.incidentSummary
+          suspensionReason: "A potential incident was reported. Independent review is required before any further activity."
         } }
       );
       await ResearchProposal.findOneAndUpdate(
@@ -946,8 +973,8 @@ router.post("/usage-reports/:id/review", requireRole("reviewer", "admin"), valid
 router.get("/benefit-commitments", async (req, res, next) => {
   try {
     const keys = await accessibleCommunityKeys(req.user);
-    const filter = req.user.role === "admin"
-      ? {}
+    const filter = isModerator(req.user)
+      ? (req.user.role === "admin" ? {} : { communityKey: { $in: keys || [] } })
       : { communityKey: { $in: keys || [] } };
     const commitments = await ResearchBenefitCommitment.find(filter)
       .sort({ dueAt: 1 })
