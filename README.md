@@ -176,3 +176,23 @@ Conflict declarations are restricted to the candidate and authorised reviewers/a
 An appeal may be submitted by the account recorded as directly affected while the decision's appeal window is open. No community-wide appeal time limit is imposed by this prototype. If an appeal outcome is "varied", the follow-up action is recorded but the underlying membership or appointment record is not automatically changed; an authorised administrator must implement and verify it.
 
 These features are workflow scaffolding, not a complete or independently validated community-governance model. Community co-design, safeguarding, representation criteria, conflict-management policy, appeal standards, accessibility, and legal/ethics review remain necessary before any real-world use.
+
+
+## Community governance policy engine (v0.7)
+
+MINDCOMMON v0.7 adds versioned, per-community policy configuration.
+
+A member with an active membership can propose a policy for that community. A different authorised reviewer must activate or reject the proposal and record the community adoption method and public explanation. A proposal is not active merely because it was submitted.
+
+Each policy version can configure:
+- Membership approval requirement, permitted participation types, and a published eligibility statement.
+- Permitted representative-selection methods, whether self-nomination is allowed, and optional or required term dates with minimum/maximum durations.
+- Permitted decision methods and a description of the community's decision procedure.
+- Appeal availability and an optional 1–365 day deadline. A blank deadline means no fixed deadline.
+- Conflict-of-interest declaration and independent review remain mandatory safeguards and cannot be disabled in this prototype.
+
+The active policy version is recorded on subsequent governance decisions. A new version applies to future actions; previous decisions retain their recorded policy version and appeal settings.
+
+When no active policy exists, MINDCOMMON retains the v0.6 prototype defaults. Eligibility statements and declared community processes are published policy text, not proof of identity, eligibility, consensus, election results, or community authority.
+
+Policy proposals and policy history are visible to signed-in users. A community must review its policy before using it for any real governance process. No real participant or mental-health data should be used.
