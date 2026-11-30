@@ -1360,7 +1360,7 @@
     }).join("");
 
     const reportCards = reports.map(reportItem => {
-      const reviewForm = moderator && reportItem.status === "submitted"
+      const reviewForm = reportItem.canReview && reportItem.status === "submitted"
         ? '<form class="research-review-form" data-review-research-report="' + escapeHtml(reportItem.id) + '">' +
           '<strong>Review usage report</strong><label>Decision</label><select name="status"><option value="accepted">Accept report</option><option value="follow-up-required">Request follow-up</option></select>' +
           '<label>Review note</label><textarea name="reviewNote" rows="2" minlength="20" maxlength="800" required></textarea>' +
