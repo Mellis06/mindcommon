@@ -548,6 +548,170 @@
       '<div class="governance-disclaimer"><strong>Conflict disclosures are restricted.</strong><p>Only the person making a declaration and authorised reviewers/admins can see its details. A reviewer cannot review their own declaration. Appointment requires a reviewed declaration; a recusal-required outcome blocks appointment under the current mandate.</p></div>';
   }
 
+  function viewPolicies() {
+    const moderator = ["reviewer", "admin"].includes(state.user.role);
+    const activeMemberships = state.memberships.filter(item => item.isMine && item.status === "active");
+    const participationOptions = [
+      ["community-member", "Community member"],
+      ["community-worker", "Community worker"],
+      ["community-organisation", "Community organisation"],
+      ["civil-society", "Civil society"],
+      ["researcher", "Researcher"],
+      ["other", "Other"]
+    ];
+    const selectionOptions = [
+      ["community-defined", "Community-defined process"],
+      ["open-call", "Open call"],
+      ["consensus", "Consensus"],
+      ["election", "Election"],
+      ["appointment", "Appointment"],
+      ["other", "Other"]
+    ];
+    const decisionOptions = [
+      ["deliberation", "Deliberation"],
+      ["consensus", "Consensus"],
+      ["election", "Election"],
+      ["appointment", "Appointment"],
+      ["other", "Other"]
+    ];
+    const defaultConfiguration = {
+      membership: {
+        approvalRequired: true,
+        allowedParticipationTypes: participationOptions.map(item => item[0]),
+        eligibilityStatement: "Community membership is open to people who meet the criteria agreed by the community. The community should publish any additional eligibility requirements before applying them."
+      },
+      representation: {
+        allowedSelectionMethods: selectionOptions.map(item => item[0]),
+        selfNominationAllowed: true,
+        termRequired: false,
+        minimumTermMonths: null,
+        maximumTermMonths: null
+      },
+      decisionMaking: {
+        allowedMethods: decisionOptions.map(item => item[0]),
+        processDescription: "The community should explain how decisions are discussed, who participates, how reasons are recorded, and how disagreement is handled."
+      },
+      conflicts: {
+        declarationRequired: true,
+        independentReviewRequired: true
+      },
+      appeals: {
+        enabled: true,
+        windowDays: null
+      }
+    };
+
+    function checkboxSet(name, options, selected) {
+      return '<div class="policy-check-grid">' + options.map(([value, label]) =>
+        '<label class="policy-check"><input type="checkbox" name="' + escapeHtml(name) + '" value="' + escapeHtml(value) +
+        '"' + (selected.includes(value) ? " checked" : "") + '> <span>' + escapeHtml(label) + '</span></label>'
+      ).join("") + '</div>';
+    }
+
+    function configurationSummary(configuration) {
+      if (!configuration) return '<p class="field-hint">No active policy version yet. Existing prototype defaults remain in effect.</p>';
+      const membershipMode = configuration.membership.approvalRequired ? "Administrator approval required" : "Open membership under the published criteria";
+      const types = configuration.membership.allowedParticipationTypes.join(", ");
+      const methods = configuration.representation.allowedSelectionMethods.join(", ");
+      const decisions = configuration.decisionMaking.allowedMethods.join(", ");
+      const term = configuration.representation.termRequired
+        ? "Term dates required" + (configuration.representation.minimumTermMonths ? "; minimum " + configuration.representation.minimumTermMonths + " months" : "") +
+          (configuration.representation.maximumTermMonths ? "; maximum " + configuration.representation.maximumTermMonths + " months" : "")
+        : "Term dates optional";
+      const appeal = configuration.appeals.enabled
+        ? (configuration.appeals.windowDays ? configuration.appeals.windowDays + "-day appeal window" : "Appeals enabled; no fixed deadline")
+        : "Appeals disabled for new decisions under this version";
+      return '<dl class="policy-facts">' +
+        '<div><dt>Membership</dt><dd>' + escapeHtml(membershipMode) + '</dd></div>' +
+        '<div><dt>Eligible participation types</dt><dd>' + escapeHtml(types) + '</dd></div>' +
+        '<div><dt>Representative selection</dt><dd>' + escapeHtml(methods) + '</dd></div>' +
+        '<div><dt>Nomination and term</dt><dd>' + (configuration.representation.selfNominationAllowed ? "Self-nomination enabled" : "Self-nomination disabled") + ' · ' + escapeHtml(term) + '</dd></div>' +
+        '<div><dt>Decision methods</dt><dd>' + escapeHtml(decisions) + '</dd></div>' +
+        '<div><dt>Appeals</dt><dd>' + escapeHtml(appeal) + '</dd></div>' +
+        '</dl><p class="policy-eligibility">' + escapeHtml(configuration.membership.eligibilityStatement) + '</p>' +
+        '<p class="field-hint">' + escapeHtml(configuration.decisionMaking.processDescription) + '</p>' +
+        '<p class="policy-safeguard">Mandatory safeguards: conflict-of-interest declaration and independent review remain enabled.</p>';
+    }
+
+    const cards = state.communityPolicies.map(policy => {
+      const pending = policy.pendingProposal;
+      let pendingPanel = "";
+      if (pending) {
+        const decisionMethodChoices = (pending.configuration?.decisionMaking?.allowedMethods || ["other"])
+          .map(method => '<option value="' + escapeHtml(method) + '">' + escapeHtml(decisionOptions.find(item => item[0] === method)?.[1] || method) + '</option>').join("");
+        const adoptionPanel = moderator && !pending.proposedByMe
+          ? '<form class="policy-activation-form" data-policy-activate="' + escapeHtml(policy.id) + '" data-proposal-id="' + escapeHtml(pending.id) + '">' +
+            '<strong>Independent policy adoption review</strong>' +
+            '<label>How was this policy adopted by the community?</label><select name="adoptionMethod" required><option value="community-deliberation">Community deliberation</option><option value="consensus">Consensus</option><option value="election">Election</option><option value="appointment">Appointment</option><option value="other">Other</option></select>' +
+            '<label>Decision method used</label><select name="decisionMethod" required>' + decisionMethodChoices + '</select>' +
+            '<label>Public adoption summary</label><textarea name="adoptionSummary" rows="3" minlength="30" maxlength="800" required placeholder="Explain how the community considered and adopted this policy. Do not include private information."></textarea>' +
+            '<button class="btn" type="submit">Activate policy version ' + (policy.activeVersion + 1) + '</button></form>'
+          : (pending.proposedByMe
+            ? '<p class="field-hint">You proposed this version. A different authorised reviewer must activate it. You may withdraw the pending proposal.</p><button class="btn secondary" type="button" data-policy-cancel="' + escapeHtml(policy.id) + '">Withdraw policy proposal</button>'
+            : '<p class="field-hint">A policy proposal is awaiting independent review.</p>');
+        pendingPanel = '<section class="policy-pending"><div class="record-head"><div><strong>Pending policy proposal · proposed version ' + (policy.activeVersion + 1) + '</strong><small>Submitted ' + escapeHtml(formatDate(pending.proposedAt)) + '</small></div>' + statusPill("pending") + '</div>' +
+          '<p class="record-description">' + escapeHtml(pending.rationale) + '</p>' +
+          configurationSummary(pending.configuration) + adoptionPanel + '</section>';
+      }
+
+      const history = (policy.history || []).slice().reverse().map(entry =>
+        '<article class="policy-history-entry"><strong>Version ' + Number(entry.version) + '</strong><span>' +
+        escapeHtml(entry.adoptionMethod) + ' · ' + escapeHtml(entry.decisionMethod) + ' · ' + escapeHtml(formatDate(entry.adoptedAt)) +
+        '</span><p>' + escapeHtml(entry.adoptionSummary) + '</p></article>'
+      ).join("");
+
+      return '<article class="policy-card"><div class="record-head"><div><span class="eyebrow">' + escapeHtml(policy.communityName) +
+        '</span><h3>' + (policy.activeVersion ? 'Active policy · Version ' + Number(policy.activeVersion) : "No active policy yet") +
+        '</h3><small>One policy record per community; new versions do not overwrite the history.</small></div>' +
+        (policy.activeVersion ? statusPill("active") : statusPill("pending")) + '</div>' +
+        configurationSummary(policy.activeConfiguration) + pendingPanel +
+        (history ? '<details class="policy-history"><summary>Policy version history (' + (policy.history || []).length + ')</summary>' + history + '</details>' : '') +
+        '</article>';
+    }).join("");
+
+    const selectedMembership = activeMemberships[0] || null;
+    const existingForSelected = selectedMembership
+      ? state.communityPolicies.find(policy => policy.communityKey === selectedMembership.communityKey)
+      : null;
+    const initial = existingForSelected?.activeConfiguration || defaultConfiguration;
+    const memberOptions = activeMemberships.map((membership, index) =>
+      '<option value="' + escapeHtml(membership.communityKey) + '"' + (index === 0 ? " selected" : "") + '>' +
+      escapeHtml(membership.communityName) + '</option>'
+    ).join("");
+
+    const proposalForm = activeMemberships.length
+      ? '<section class="panel"><form id="community-policy-form" class="form-grid">' +
+        '<div class="span-2"><label for="policy-community">Community</label><select id="policy-community" name="communityKey" required>' + memberOptions + '</select></div>' +
+        '<div class="span-2"><h3>Membership rules</h3><p class="field-hint">Choose who may request membership and whether approval is required.</p></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="approvalRequired"' + (initial.membership.approvalRequired ? " checked" : "") + '> Require administrator approval before membership becomes active</label></div>' +
+        '<div class="span-2"><label>Allowed participation types</label>' + checkboxSet("allowedParticipationTypes", participationOptions, initial.membership.allowedParticipationTypes) + '</div>' +
+        '<div class="span-2"><label for="policy-eligibility">Eligibility statement</label><textarea id="policy-eligibility" name="eligibilityStatement" rows="3" minlength="20" maxlength="700" required>' + escapeHtml(initial.membership.eligibilityStatement) + '</textarea></div>' +
+        '<div class="span-2"><h3>Representation rules</h3></div>' +
+        '<div class="span-2"><label>Allowed selection methods</label>' + checkboxSet("allowedSelectionMethods", selectionOptions, initial.representation.allowedSelectionMethods) + '</div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="selfNominationAllowed"' + (initial.representation.selfNominationAllowed ? " checked" : "") + '> Allow members to nominate themselves</label></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="termRequired"' + (initial.representation.termRequired ? " checked" : "") + '> Require a term start and end date for appointments</label></div>' +
+        '<div><label for="policy-min-term">Minimum term (months, optional)</label><input id="policy-min-term" type="number" name="minimumTermMonths" min="1" max="120" value="' + (initial.representation.minimumTermMonths ?? "") + '"></div>' +
+        '<div><label for="policy-max-term">Maximum term (months, optional)</label><input id="policy-max-term" type="number" name="maximumTermMonths" min="1" max="120" value="' + (initial.representation.maximumTermMonths ?? "") + '"></div>' +
+        '<div class="span-2"><h3>Decision procedures</h3></div>' +
+        '<div class="span-2"><label>Allowed decision methods</label>' + checkboxSet("allowedDecisionMethods", decisionOptions, initial.decisionMaking.allowedMethods) + '</div>' +
+        '<div class="span-2"><label for="policy-process">How should decisions be made and recorded?</label><textarea id="policy-process" name="processDescription" rows="3" minlength="20" maxlength="800" required>' + escapeHtml(initial.decisionMaking.processDescription) + '</textarea></div>' +
+        '<div class="span-2"><h3>Appeals</h3></div>' +
+        '<div class="span-2"><label class="policy-check"><input type="checkbox" name="appealsEnabled"' + (initial.appeals.enabled ? " checked" : "") + '> Allow appeals against eligible governance decisions</label></div>' +
+        '<div><label for="policy-appeal-window">Appeal window (days)</label><input id="policy-appeal-window" type="number" name="appealWindowDays" min="1" max="365" value="' + (initial.appeals.windowDays ?? "") + '" placeholder="No fixed deadline"></div>' +
+        '<div class="span-2"><div class="policy-safeguard"><strong>Mandatory safeguards</strong><p>Conflict-of-interest declarations and independent review remain required. These protections cannot be disabled in this prototype.</p></div></div>' +
+        '<div class="span-2"><label for="policy-rationale">Why is this policy being proposed or changed?</label><textarea id="policy-rationale" name="rationale" rows="3" minlength="30" maxlength="1200" required placeholder="Describe the community need and how the proposed rules were developed."></textarea></div>' +
+        '<div class="span-2 form-footer"><p class="field-hint">Submitting creates a pending version. A different authorised reviewer must record the community adoption method and public summary before it becomes active.</p><button class="btn" type="submit">Submit policy proposal</button></div>' +
+        '</form></section>'
+      : '<div class="panel empty-panel">You need an active community membership before proposing a governance policy. Request membership under Community representation first.</div>';
+
+    return '<div class="governance-disclaimer"><strong>Community rules are community-defined.</strong><p>Each community has its own versioned policy. A proposal does not become active until a different authorised reviewer records how the community adopted it. New policy versions apply to future actions; they do not silently rewrite earlier decisions. These settings are governance records, not proof that a community has authorised a particular policy.</p></div>' +
+      '<div class="section-head"><div><h2>Community policy proposals</h2><p>Propose or review rules for membership, representation, decision procedures and appeals.</p></div><button class="btn secondary" type="button" data-action="refresh-representation">Refresh policies</button></div>' +
+      proposalForm +
+      '<div class="section-head"><div><h2>Community policy register</h2><p>' + state.communityPolicies.length + ' community policy record(s) visible to your account.</p></div></div>' +
+      (cards || '<div class="panel empty-panel">No community-specific policy records yet. An active member can propose the first version.</div>') +
+      '<div class="callout"><p>Membership eligibility statements are published guidance, not automated identity verification. Decision methods and selection descriptions are recorded as declared processes; the software does not verify elections, consensus, or community representation.</p></div>';
+  }
+
   function viewDecisions() {
     const appealByDecision = new Map(state.governanceAppeals.map(appeal => [appeal.decisionId, appeal]));
     const decisions = state.governanceDecisions.map(decision => {
