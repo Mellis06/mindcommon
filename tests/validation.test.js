@@ -779,3 +779,218 @@ test("older community policy payloads receive v0.8 operational defaults", () => 
   assert.equal(result.data.operations.minutesRequired, true);
   assert.equal(result.data.operations.minimumMeetingNoticeHours, 24);
 });
+
+
+test("research protocol requires a defined scope, public summary and synthetic categories", () => {
+  const { researchProtocolSchema } = require("../server/validation/schemas");
+  const valid = {
+    communityName: "Advocate Group",
+    organisation: "Community Research Collective",
+    title: "Community participation and data rights study",
+    publicSummary: "This study will examine how community members understand consent choices and governance information in a synthetic demonstration environment.",
+    researchQuestions: "How do participants understand purpose-specific consent and the available routes for community review?",
+    methodsSummary: "The work will use synthetic demonstration records, facilitated feedback sessions and documented analysis without collecting real health information.",
+    purpose: "research",
+    dataCategories: ["synthetic-consent-metadata", "synthetic-governance-metadata"],
+    retentionDays: 60,
+    outputPlan: "The team will publish a plain-language community report and a reusable open resource that explains the findings without identifying individuals.",
+    ethicsPosition: "pending",
+    ethicsReference: "",
+    benefitCommitments: [{
+      category: "community-report",
+      description: "Return a plain-language report and hold a feedback session for community members.",
+      dueAt: "2027-04-20T10:00:00Z"
+    }]
+  };
+  assert.equal(researchProtocolSchema.safeParse(valid).success, true);
+  assert.equal(researchProtocolSchema.safeParse({ ...valid, dataCategories: ["clinical-notes"] }).success, false);
+  assert.equal(researchProtocolSchema.safeParse({ ...valid, scope: "real-health-data" }).success, false);
+  assert.equal(researchProtocolSchema.safeParse({ ...valid, ethicsPosition: "approval-reported" }).success, false);
+  assert.equal(researchProtocolSchema.safeParse({
+    ...valid,
+    ethicsPosition: "approval-reported",
+    ethicsReference: "ETHICS-REF-2027-001"
+  }).success, true);
+});
+
+test("research protocol feedback requires a supported stance and non-empty comment", () => {
+  const { researchProtocolFeedbackSchema } = require("../server/validation/schemas");
+  assert.equal(researchProtocolFeedbackSchema.safeParse({
+    stance: "concern",
+    comment: "Please explain how the project will communicate changes to consent notices."
+  }).success, true);
+  assert.equal(researchProtocolFeedbackSchema.safeParse({
+    stance: "unknown",
+    comment: "This is a sufficiently long comment for validation."
+  }).success, false);
+});
+
+test("research consent requires an affirmative, category-specific grant and clean withdrawal", () => {
+  const { researchConsentSchema } = require("../server/validation/schemas");
+  assert.equal(researchConsentSchema.safeParse({
+    status: "granted",
+    dataCategories: ["synthetic-demographic", "synthetic-governance-metadata"],
+    noticeVersion: "mindcommon-research-consent-v0.9",
+    affirmativeChoice: true
+  }).success, true);
+  assert.equal(researchConsentSchema.safeParse({
+    status: "granted",
+    dataCategories: ["synthetic-demographic"],
+    noticeVersion: "v0.9",
+    affirmativeChoice: false
+  }).success, false);
+  assert.equal(researchConsentSchema.safeParse({
+    status: "withdrawn",
+    dataCategories: [],
+    noticeVersion: "v0.9",
+    affirmativeChoice: false
+  }).success, true);
+  assert.equal(researchConsentSchema.safeParse({
+    status: "withdrawn",
+    dataCategories: ["synthetic-demographic"],
+    noticeVersion: "v0.9",
+    affirmativeChoice: false
+  }).success, false);
+});
+
+test("research access request is restricted to unique synthetic categories and bounded duration", () => {
+  const { researchAccessRequestSchema } = require("../server/validation/schemas");
+  const valid = {
+    requestedCategories: ["synthetic-consent-metadata"],
+    requestedDurationDays: 45,
+    rationale: "A short period is needed to prepare aggregate statistics from the approved synthetic demonstration data.",
+    publicSummary: "The applicant proposes a bounded aggregate analysis of synthetic consent metadata for the community."
+  };
+  assert.equal(researchAccessRequestSchema.safeParse(valid).success, true);
+  assert.equal(researchAccessRequestSchema.safeParse({
+    ...valid,
+    requestedCategories: ["synthetic-consent-metadata", "synthetic-consent-metadata"]
+  }).success, false);
+  assert.equal(researchAccessRequestSchema.safeParse({
+    ...valid,
+    requestedDurationDays: 366
+  }).success, false);
+});
+
+test("research access review requires a public decision summary and policy decision method", () => {
+  const { researchAccessReviewSchema } = require("../server/validation/schemas");
+  assert.equal(researchAccessReviewSchema.safeParse({
+    status: "approved",
+    reviewNote: "The proposed scope and the community safeguards were reviewed and found suitable for this synthetic demonstration.",
+    publicReviewSummary: "The request is approved for a limited synthetic demonstration period with the purpose and category restrictions recorded.",
+    decisionMethod: "consensus"
+  }).success, true);
+  assert.equal(researchAccessReviewSchema.safeParse({
+    status: "approved",
+    reviewNote: "Reviewed and approved by the independent reviewer.",
+    publicReviewSummary: "Approved.",
+    decisionMethod: "consensus"
+  }).success, false);
+});
+
+test("research usage declarations must affirm synthetic-only activity", () => {
+  const { researchUsageSchema } = require("../server/validation/schemas");
+  const valid = {
+    operationType: "aggregate-analysis",
+    activityDescription: "Calculated descriptive totals from the synthetic demonstration consent metadata within the approved protocol scope.",
+    publicSummary: "A small aggregate summary was prepared from synthetic demonstration records for review by the community.",
+    attestedSyntheticOnly: true
+  };
+  assert.equal(researchUsageSchema.safeParse(valid).success, true);
+  assert.equal(researchUsageSchema.safeParse({
+    ...valid,
+    attestedSyntheticOnly: false
+  }).success, false);
+  assert.equal(researchUsageSchema.safeParse({
+    ...valid,
+    operationType: "download-health-records"
+  }).success, false);
+});
+
+test("community research policy cannot disable community review and has bounded time settings", () => {
+  const { communityPolicyConfigurationSchema } = require("../server/validation/schemas");
+  const config = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member"],
+      eligibilityStatement: "Members must agree to the published participation rules of the community."
+    },
+    representation: {
+      allowedSelectionMethods: ["community-defined"],
+      selfNominationAllowed: true,
+      termRequired: false,
+      minimumTermMonths: null,
+      maximumTermMonths: null
+    },
+    decisionMaking: {
+      allowedMethods: ["deliberation", "consensus"],
+      processDescription: "The community records how decisions are discussed and how reasons are communicated."
+    },
+    conflicts: {
+      declarationRequired: true,
+      independentReviewRequired: true
+    },
+    appeals: {
+      enabled: true,
+      windowDays: null
+    },
+    operations: {
+      agendaRequired: true,
+      minutesRequired: true,
+      attendanceRecordRequired: true,
+      resolutionsRequireAgendaItem: true,
+      minimumMeetingNoticeHours: 24
+    },
+    research: {
+      communityReviewRequired: true,
+      benefitSharingRequired: true,
+      ethicsReferenceRequired: true,
+      maximumAccessDurationDays: 90,
+      minimumProtocolReviewDays: 14
+    }
+  };
+  assert.equal(communityPolicyConfigurationSchema.safeParse(config).success, true);
+  assert.equal(communityPolicyConfigurationSchema.safeParse({
+    ...config,
+    research: { ...config.research, communityReviewRequired: false }
+  }).success, false);
+  assert.equal(communityPolicyConfigurationSchema.safeParse({
+    ...config,
+    research: { ...config.research, maximumAccessDurationDays: 400 }
+  }).success, false);
+});
+
+test("older community policies receive default research governance safeguards", () => {
+  const { communityPolicyConfigurationSchema } = require("../server/validation/schemas");
+  const olderConfiguration = {
+    membership: {
+      approvalRequired: true,
+      allowedParticipationTypes: ["community-member"],
+      eligibilityStatement: "Members must agree to the published participation rules of the community."
+    },
+    representation: {
+      allowedSelectionMethods: ["community-defined"],
+      selfNominationAllowed: true,
+      termRequired: false,
+      minimumTermMonths: null,
+      maximumTermMonths: null
+    },
+    decisionMaking: {
+      allowedMethods: ["consensus"],
+      processDescription: "The community records how decisions are discussed and how reasons are communicated."
+    },
+    conflicts: {
+      declarationRequired: true,
+      independentReviewRequired: true
+    },
+    appeals: {
+      enabled: true,
+      windowDays: null
+    }
+  };
+  const result = communityPolicyConfigurationSchema.safeParse(olderConfiguration);
+  assert.equal(result.success, true);
+  assert.equal(result.data.research.communityReviewRequired, true);
+  assert.equal(result.data.research.benefitSharingRequired, true);
+  assert.equal(result.data.research.maximumAccessDurationDays, 90);
+});
