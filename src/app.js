@@ -189,7 +189,7 @@
   }
 
   function statusPill(status) {
-    const styles = { granted: "approved", active: "approved", appointed: "approved", cleared: "approved", "mitigation-agreed": "approved", upheld: "approved", withdrawn: "revoked", left: "revoked", rejected: "revoked", "not-appointed": "revoked", dismissed: "revoked", "recusal-required": "revoked", pending: "pending", submitted: "pending", open: "pending", closed: "revoked", varied: "pending", "under-review": "pending" };
+    const styles = { granted: "approved", active: "approved", appointed: "approved", cleared: "approved", "mitigation-agreed": "approved", upheld: "approved", withdrawn: "revoked", resigned: "revoked", "term-ended": "revoked", left: "revoked", rejected: "revoked", "not-appointed": "revoked", dismissed: "revoked", "recusal-required": "revoked", pending: "pending", submitted: "pending", open: "pending", closed: "revoked", varied: "pending", "under-review": "pending" };
     return '<span class="pill ' + (styles[status] || "") + '">' + escapeHtml(status) + '</span>';
   }
 
@@ -429,7 +429,9 @@
     };
 
     const nominationByMembership = new Map();
-    state.nominations.filter(item => item.isMine).forEach(item => nominationByMembership.set(item.membershipId, item));
+    state.nominations.filter(item => item.isMine).forEach(item => {
+      if (!nominationByMembership.has(item.membershipId)) nominationByMembership.set(item.membershipId, item);
+    });
     const membershipRows = state.memberships.map(membership => {
       const mine = membership.user && membership.user.name ? " · " + escapeHtml(membership.user.name) : "";
       const review = membership.reviewNote
