@@ -1131,6 +1131,7 @@
     representation: { title: "Community representation", render: viewRepresentation },
     policies: { title: "Governance policies", render: viewPolicies },
     decisions: { title: "Decision register & appeals", render: viewDecisions },
+    operations: { title: "Meetings & operations", render: viewOperations },
     users: { title: "User management", render: viewUsers },
     "change-password": { title: "Change password", render: viewChangePassword }
   };
@@ -1507,7 +1508,8 @@
   async function submitOperationsMeeting(form) {
     const values = new FormData(form);
     const body = {
-      communityName: state.operationsCommunityKey,
+      communityName: (state.communityPolicies.find(item => item.communityKey === state.operationsCommunityKey) ||
+        state.memberships.find(item => item.communityKey === state.operationsCommunityKey) || {}).communityName || state.operationsCommunityKey,
       title: values.get("title"),
       purpose: values.get("purpose"),
       startsAt: formDateToIso(values.get("startsAt")),
@@ -2033,7 +2035,17 @@
   }
 
 
-  document.addEventListener("change", event => {
+  document.addEventListener("change", async event => {
+    const operationsCommunity = event.target.closest('select[data-operations-community]');
+    if (operationsCommunity) {
+      try {
+        await loadOperationsContext(operationsCommunity.value);
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
     const policyCommunity = event.target.closest('select[data-policy-community]');
     if (policyCommunity) {
       updatePolicyFormForCommunity(policyCommunity);
@@ -2073,6 +2085,14 @@
         }
       } else {
         state.view = nav.dataset.view;
+        if (nav.dataset.view === "operations") {
+          try {
+            const key = defaultOperationsCommunityKey();
+            if (key) await loadOperationsContext(key);
+          } catch (error) {
+            handleApiError(error);
+          }
+        }
         render();
       }
       return;
@@ -2149,7 +2169,22 @@
       return;
     }
 
+    const loadAttendance = event.target.closest("[data-load-attendance]");
+    if (loadAttendance) {
+      try {
+        await loadMeetingAttendance(loadAttendance.dataset.loadAttendance);
+        render();
+      } catch (error) {
+        handleApiError(error);
+      }
+      return;
+    }
+
     const action = event.target.closest("[data-action]");
+    if (action && action.dataset.action === "refresh-operations") {
+      await refreshOperations("Meetings and operations refreshed.");
+      return;
+    }
     if (action && action.dataset.action === "refresh-representation") {
       await refreshRepresentation("Community representation records refreshed.");
       return;
@@ -2177,6 +2212,14 @@
     else if (form.id === "community-policy-form") await submitCommunityPolicy(form);
     else if (form.matches("[data-policy-activate]")) await activateCommunityPolicy(form);
     else if (form.matches("[data-policy-reject]")) await rejectCommunityPolicy(form);
+    else if (form.id === "operations-meeting-form") await submitOperationsMeeting(form);
+    else if (form.matches("[data-schedule-meeting]")) await scheduleOperationsMeeting(form);
+    else if (form.matches("[data-cancel-meeting]")) await cancelOperationsMeeting(form);
+    else if (form.matches("[data-meeting-attendance]")) await saveOperationsAttendance(form);
+    else if (form.matches("[data-meeting-minutes]")) await completeOperationsMeeting(form);
+    else if (form.matches("[data-meeting-resolution]")) await submitOperationsResolution(form);
+    else if (form.matches("[data-create-action]")) await createOperationsAction(form);
+    else if (form.matches("[data-update-action]")) await updateOperationsAction(form);
     else if (form.id === "membership-form") await submitMembership(form);
     else if (form.matches("[data-membership-review]")) await reviewMembership(form);
     else if (form.matches("[data-nomination-membership]")) await submitNomination(form);
