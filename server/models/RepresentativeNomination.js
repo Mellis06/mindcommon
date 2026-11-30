@@ -18,6 +18,7 @@ const representativeNominationSchema = new mongoose.Schema({
   termEnd: { type: Date },
   decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   decisionNote: { type: String, trim: true, maxlength: 600 },
+  decisionPublicSummary: { type: String, trim: true, maxlength: 500 },
   decidedAt: { type: Date }
 }, { timestamps: true, versionKey: false });
 
