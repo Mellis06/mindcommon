@@ -444,7 +444,7 @@
         : (!moderator && ["pending", "active"].includes(membership.status)
           ? '<button class="btn secondary" type="button" data-leave-membership="' + escapeHtml(membership.id) + '">Leave community</button>'
           : "");
-      const nomination = membership.status === "active" && membership.user && String(membership.user._id || "") === String(state.user.id)
+      const nomination = membership.status === "active" && membership.isMine
         ? nominationByMembership.get(membership.id)
         : null;
       const nominationForm = membership.status === "active" && (!nomination || ["not-appointed", "withdrawn"].includes(nomination.status))
