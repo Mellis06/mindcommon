@@ -30,7 +30,7 @@ function requestTelemetry(req, res, next) {
     const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
     const routePath = req.route && req.route.path
       ? String(req.baseUrl || "") + String(req.route.path)
-      : req.path;
+      : "unmatched";
 
     // Deliberately exclude IP addresses, query strings, cookies, tokens, headers,
     // request bodies, account identifiers and health/research content.
