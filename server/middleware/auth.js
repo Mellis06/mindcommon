@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { clearCsrfCookie } = require("./csrf");
 
 const SESSION_COOKIE = "mindcommon_session";
 
@@ -49,16 +50,27 @@ function clearSessionCookie(res) {
   const options = cookieOptions();
   delete options.maxAge;
   res.clearCookie(SESSION_COOKIE, options);
+  clearCsrfCookie(res);
+}
+
+function extractBearerToken(header) {
+  if (typeof header !== "string" || header.length > 8192) return null;
+  const prefix = "Bearer ";
+  if (header.slice(0, prefix.length).toLowerCase() !== prefix.toLowerCase()) return null;
+  const candidate = header.slice(prefix.length).trim();
+  if (!candidate || candidate.length > 4096) return null;
+  const segments = candidate.split(".");
+  if (segments.length !== 3) return null;
+  if (segments.some((segment) => !segment || !/^[A-Za-z0-9_-]+$/.test(segment))) return null;
+  return candidate;
 }
 
 async function requireAuth(req, res, next) {
   try {
     const header = req.get("authorization") || "";
-    const match = header.match(/^Bearer\s+(.+)$/i);
-    const token = req.cookies?.[SESSION_COOKIE] || (match ? match[1] : null);
-    if (!token) {
-      return res.status(401).json({ error: "UNAUTHENTICATED", message: "Please sign in to continue." });
-    }
+    const bearerToken = extractBearerToken(header);
+    const cookieToken = req.cookies?.[SESSION_COOKIE];
+    const token = cookieToken || bearerToken || "";
 
     const payload = jwt.verify(token, getJwtSecret(), {
       issuer: "mindcommon-api",
@@ -69,7 +81,7 @@ async function requireAuth(req, res, next) {
       .select("_id name email role mustChangePassword sessionVersion");
     if (!user) return res.status(401).json({ error: "UNAUTHENTICATED", message: "The account is unavailable." });
 
-    if (Number(payload.sv || 0) !== Number(user.sessionVersion || 0)) {
+    if (!Number.isSafeInteger(payload.sv) || payload.sv !== Number(user.sessionVersion || 0)) {
       return res.status(401).json({ error: "SESSION_REVOKED", message: "Your session has been revoked. Please sign in again." });
     }
 
@@ -109,5 +121,6 @@ module.exports = {
   setSessionCookie,
   clearSessionCookie,
   cookieOptions,
-  getJwtSecret
+  getJwtSecret,
+  extractBearerToken
 };

@@ -17,6 +17,7 @@ const communityPolicyRoutes = require("./routes/communityPolicies");
 const operationsRoutes = require("./routes/operations");
 const researchRoutes = require("./routes/research");
 const { getJwtSecret } = require("./middleware/auth");
+const { ensureCsrfCookie, requireCsrf } = require("./middleware/csrf");
 
 function requestTelemetry(req, res, next) {
   const requestId = crypto.randomUUID();
@@ -72,7 +73,7 @@ function createApp() {
     },
     credentials: true,
     methods: ["GET", "POST", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
     maxAge: 600
   }));
 
@@ -107,6 +108,7 @@ function createApp() {
 
   app.use(express.json({ limit: "100kb", strict: true }));
   app.use(cookieParser());
+  app.use("/api", ensureCsrfCookie, requireCsrf);
 
   // Liveness is independent of MongoDB so an orchestrator can distinguish a
   // running process from a process ready to accept application traffic.

@@ -5,8 +5,13 @@ const { validateBody } = require("../middleware/validate");
 const { registerSchema, loginSchema, changePasswordSchema } = require("../validation/schemas");
 const { requireAuth, setSessionCookie, clearSessionCookie } = require("../middleware/auth");
 const { recordAudit } = require("../services/audit");
+const { CSRF_COOKIE_NAME } = require("../middleware/csrf");
 
 const router = express.Router();
+
+router.get("/csrf", (req, res) => {
+  res.json({ csrfToken: req.cookies?.[CSRF_COOKIE_NAME] || null });
+});
 
 function publicUser(user) {
   return {

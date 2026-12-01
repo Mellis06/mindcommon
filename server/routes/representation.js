@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const CommunityMembership = require("../models/CommunityMembership");
 const RepresentativeNomination = require("../models/RepresentativeNomination");
 const ConflictOfInterest = require("../models/ConflictOfInterest");
@@ -288,8 +289,9 @@ router.get("/nominations", async (req, res, next) => {
 
 router.post("/nominations", validateBody(nominationSchema), async (req, res, next) => {
   try {
+    const membershipId = new mongoose.Types.ObjectId(req.validatedBody.membershipId);
     const membership = await CommunityMembership.findOne({
-      _id: req.validatedBody.membershipId,
+      _id: membershipId,
       userId: req.user._id,
       status: "active"
     });
@@ -598,17 +600,28 @@ router.post("/nominations/:id/conflict-declaration", validateBody(conflictDeclar
     }
 
     const values = req.validatedBody;
+    const declarationValues = values.hasConflict
+      ? { hasConflict: true, category: values.category, description: values.description, mitigationPlan: values.mitigationPlan }
+      : { hasConflict: false, category: null, description: "", mitigationPlan: "" };
     const declaration = existing
       ? await ConflictOfInterest.findOneAndUpdate(
           { _id: existing._id, reviewStatus: "pending" },
-          { $set: values },
+          { $set: {
+            hasConflict: declarationValues.hasConflict,
+            category: declarationValues.category,
+            description: declarationValues.description,
+            mitigationPlan: declarationValues.mitigationPlan
+          } },
           { new: true, runValidators: true }
         )
       : await ConflictOfInterest.create({
           nominationId: nomination._id,
           userId: req.user._id,
           communityName: nomination.communityName,
-          ...values
+          hasConflict: declarationValues.hasConflict,
+          category: declarationValues.category,
+          description: declarationValues.description,
+          mitigationPlan: declarationValues.mitigationPlan
         });
     if (!declaration) return res.status(409).json({ error: "DECLARATION_CONFLICT", message: "The declaration changed. Refresh and try again." });
 
