@@ -154,3 +154,11 @@ The Fellowship implementation plan is provisional until reviewed with the host a
 - [x] Bound and validate bearer-token header parsing; avoid the overlapping whitespace regular expression.
 - [x] Replace request-body mass assignment with explicit MongoDB update fields and cast validated request identifiers to ObjectId.
 - [ ] Re-run CodeQL on the consolidated review pull request and confirm the eight previously reported findings are resolved or documented with evidence.
+
+## Stage 2h — Synthetic policy enforcement proof
+
+- [x] Add a pure, fail-closed policy decision engine with requester, protocol, purpose, resource, action, category, policy-version, expiry, revocation and current-consent checks.
+- [x] Add allow and deny unit tests using synthetic-only fixtures.
+- [ ] Extend the access-request contract with explicit resources, operation types and the policy version captured at approval; design migration and compatibility before wiring the engine.
+- [ ] Add a synthetic data adapter that consults the policy decision engine before every test operation and demonstrates denied access after withdrawal, expiry and revocation.
+- [ ] Independently review the adapter and policy model with the host, community, security and privacy stakeholders before any real data integration.

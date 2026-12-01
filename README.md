@@ -6,6 +6,10 @@ MINDCOMMON is an early-stage, open-source public-interest technology project exp
 
 > **Status: prototype / research and co-design stage.** This repository is not a clinical system, health-record platform, or production data service. Do not enter real personal, patient, or mental-health information. The application is restricted to synthetic/demo governance metadata.
 
+### Fail-closed synthetic policy decision engine
+
+A pure policy decision engine now evaluates a future synthetic data-plane request against requester membership, protocol and policy versions, purpose, resource, allowed operation, category scope, expiry, revocation and current participant consent. It returns an allow/deny decision only; it does not retrieve or process data and is not yet wired to the access-request API. See [policy enforcement design](docs/POLICY-ENFORCEMENT-DESIGN.md).
+
 ## Mozilla Embedded Fellowship direction (2027–2028)
 
 MINDCOMMON is being developed as an independent open-source public-interest project aligned with the Slum & Rural Health Initiative (SRHIN) host challenge in Mozilla Foundation's 2027–2028 Embedded Fellowship RFP. The challenge is to explore community-owned tools for mental-health data governance, consent, privacy and benefit-sharing.

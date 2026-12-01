@@ -96,3 +96,13 @@ Positive tests must prove that only the precise permitted action, resource, purp
 Which organisation is the controller? Which categories and AI uses are in scope? How is identity or community membership established without disproportionate surveillance? Which notices and languages are understandable? What does withdrawal mean for derived outputs and trained models? Who verifies benefits? Who handles complaints and incidents? Which data environment can be connected without unnecessary transfer? Who maintains and funds the adapter after the Fellowship?
 
 These are product requirements, not details a developer should decide alone.
+
+## Initial synthetic policy decision engine
+
+The repository now includes a pure, fail-closed decision function in \`server/services/policyDecision.js\`, with unit coverage in \`tests/policy-decision.test.js\`. It evaluates the structured enforcement context without connecting to a database or touching records.
+
+The first implementation checks requester membership and identity, access approval status, expiry and revocation, protocol status and version, purpose and scope, active community-policy version, resource identity, explicitly approved operation types, category scope and at least one current active participant consent that excludes the protocol applicant.
+
+It returns a structured allow/deny decision and reason code only. It does not fetch, release, export or compute over data. The unit fixture uses synthetic governance metadata and is not a connection to SRHIN or any real dataset.
+
+**Important integration gap:** the current access-request model does not yet persist all fields expected by this future enforcement contract, including a resource identifier, explicitly allowed operation types and the policy version actually used at access approval. The current API therefore does not call this engine, and existing approvals must not be treated as data-plane permissions. Those schema/API changes require separate design and migration review before the engine can be wired into an adapter.
