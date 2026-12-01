@@ -87,11 +87,76 @@ test("untrusted origins cannot submit state-changing API requests", async () => 
   assert.equal(response.status, 403);
 });
 
+test("browser mutations require a matching CSRF cookie and header", async () => {
+  const tokenResponse = await fetch(baseUrl + "/api/auth/csrf", {
+    headers: { Origin: "http://localhost:5500" }
+  });
+  assert.equal(tokenResponse.status, 200);
+  const tokenBody = await tokenResponse.json();
+  assert.match(tokenBody.csrfToken || "", /^[A-Za-z0-9_-]{43}$/);
+  const csrfCookie = (tokenResponse.headers.get("set-cookie") || "").split(";")[0];
+  assert.match(csrfCookie, /^mindcommon_csrf=/);
+
+  const missing = await fetch(baseUrl + "/api/auth/register", {
+    method: "POST",
+    headers: {
+      Origin: "http://localhost:5500",
+      Cookie: csrfCookie,
+      "Content-Type": "application/json"
+    },
+    body: "{}"
+  });
+  assert.equal(missing.status, 403);
+  assert.equal((await missing.json()).error, "CSRF_INVALID");
+
+  const mismatched = await fetch(baseUrl + "/api/auth/register", {
+    method: "POST",
+    headers: {
+      Origin: "http://localhost:5500",
+      Cookie: csrfCookie,
+      "X-CSRF-Token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "Content-Type": "application/json"
+    },
+    body: "{}"
+  });
+  assert.equal(mismatched.status, 403);
+  assert.equal((await mismatched.json()).error, "CSRF_INVALID");
+
+  const accepted = await fetch(baseUrl + "/api/auth/register", {
+    method: "POST",
+    headers: {
+      Origin: "http://localhost:5500",
+      Cookie: csrfCookie,
+      "X-CSRF-Token": tokenBody.csrfToken,
+      "Content-Type": "application/json"
+    },
+    body: "{}"
+  });
+  assert.equal(accepted.status, 400);
+  assert.notEqual((await accepted.json()).error, "CSRF_INVALID");
+});
+
+test("cookie-authenticated mutations without a CSRF proof are rejected even without Origin", async () => {
+  const response = await fetch(baseUrl + "/api/auth/logout", {
+    method: "POST",
+    headers: { Cookie: "mindcommon_session=fake-session" }
+  });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "CSRF_INVALID");
+});
+
 test("malformed JSON errors do not expose parser internals", async () => {
+  const tokenResponse = await fetch(baseUrl + "/api/auth/csrf", {
+    headers: { Origin: "http://localhost:5500" }
+  });
+  const tokenBody = await tokenResponse.json();
+  const csrfCookie = (tokenResponse.headers.get("set-cookie") || "").split(";")[0];
   const response = await fetch(baseUrl + "/api/auth/login", {
     method: "POST",
     headers: {
       Origin: "http://localhost:5500",
+      Cookie: csrfCookie,
+      "X-CSRF-Token": tokenBody.csrfToken,
       "Content-Type": "application/json"
     },
     body: "{"
