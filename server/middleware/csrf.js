@@ -31,14 +31,14 @@ function isValidCsrfToken(value) {
 }
 
 function ensureCsrfCookie(req, res, next) {
-  const existing = req.cookies && req.cookies[CSRF_COOKIE_NAME];
+  const existing = req.cookies && req.cookies.mindcommon_csrf;
   if (isValidCsrfToken(existing)) {
     req.csrfToken = existing;
     return next();
   }
   const token = crypto.randomBytes(32).toString("base64url");
   req.csrfToken = token;
-  res.cookie(CSRF_COOKIE_NAME, token, csrfCookieOptions());
+  res.cookie("mindcommon_csrf", token, csrfCookieOptions());
   next();
 }
 
@@ -55,7 +55,7 @@ function requireCsrf(req, res, next) {
   const hasSessionCookie = Boolean(req.cookies && req.cookies[SESSION_COOKIE_NAME]);
   const hasBrowserOrigin = Boolean(req.get("origin"));
   if (!hasSessionCookie && !hasBrowserOrigin) return next();
-  const cookieToken = req.cookies && req.cookies[CSRF_COOKIE_NAME];
+  const cookieToken = req.cookies && req.cookies.mindcommon_csrf;
   const headerToken = req.get(CSRF_HEADER_NAME) || "";
   if (!tokensMatch(cookieToken, headerToken)) {
     return res.status(403).json({
@@ -70,7 +70,7 @@ function requireCsrf(req, res, next) {
 function clearCsrfCookie(res) {
   const options = csrfCookieOptions();
   delete options.maxAge;
-  res.clearCookie(CSRF_COOKIE_NAME, options);
+  res.clearCookie("mindcommon_csrf", options);
 }
 
 module.exports = { CSRF_COOKIE_NAME, ensureCsrfCookie, requireCsrf, clearCsrfCookie };
