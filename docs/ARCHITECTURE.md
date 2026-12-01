@@ -198,3 +198,31 @@ Ethics approval/not-required positions and references are self-reported by appli
 
 
 For separation of roles in the prototype, the protocol submitter is excluded from participant consent eligibility for that protocol. Consent eligibility also requires current active community membership; a former member's historic grant does not count toward a later access approval or usage declaration.
+
+
+## Privacy, security and operational hardening (v1.0)
+
+The v1.0 baseline adds an environment-validation layer that is used both by application startup and API construction. It rejects weak/placeholder JWT secrets, malformed or wildcard CORS origins, insecure production origins/cookies, invalid rate-limit and proxy settings, and production MongoDB URIs that do not declare TLS.
+
+### HTTP request pipeline
+
+1. A server-generated request ID is attached to the request and response.
+2. Response cache directives are set to no-store.
+3. Helmet adds standard response security headers.
+4. CORS and an exact-origin gate reject untrusted browser origins.
+5. A general API rate limiter applies to non-health endpoints.
+6. JSON parsing is bounded; the cookie parser is applied before authentication routes.
+7. Route-specific authentication throttles are applied independently to registration and login.
+8. Error handling returns generic messages and logs only error type/status/request ID.
+
+### Observability and data minimisation
+
+Request logs exclude IP addresses, query strings, cookies, authorization headers, request bodies and health/research content. Error logs exclude exception messages and database diagnostics. Request IDs support correlation without acting as a credential.
+
+### Database and process lifecycle
+
+Production MongoDB connections use TLS, bounded pool settings and explicit timeouts. Automatic index creation is disabled in production, so required indexes must be applied and checked through a controlled deployment process. The process responds to SIGTERM/SIGINT, stops accepting new connections, closes idle connections and disconnects from MongoDB.
+
+### Deployment boundaries
+
+The built-in rate-limit store is per process and is insufficient as a shared control in a multi-instance deployment. Production hosting needs a shared store, exact proxy trust configuration, external secret management, centralised protected logging, backup/restore exercises and independent security review. The liveness/readiness probes are operational signals; they do not attest to application security or privacy compliance.
