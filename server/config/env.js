@@ -53,7 +53,8 @@ function validateEnvironment(env = process.env) {
   }
 
   const jwtSecret = env.JWT_SECRET || "";
-  if (jwtSecret.length < 32 || PLACEHOLDER_SECRETS.has(jwtSecret.toLowerCase())) {
+  const looksLikePlaceholder = /(?:replace[-_ ]?(?:with|this|me)|your[-_ ]?secret|example[-_ ]?secret|change[-_ ]?me)/i.test(jwtSecret);
+  if (jwtSecret.length < 32 || PLACEHOLDER_SECRETS.has(jwtSecret.toLowerCase()) || looksLikePlaceholder) {
     throw new Error("JWT_SECRET must be a unique random secret of at least 32 characters");
   }
 
