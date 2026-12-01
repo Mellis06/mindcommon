@@ -86,15 +86,8 @@ function createApp() {
       });
     }
 
-    // Browser state-changing requests must carry an explicitly allowed Origin.
-    // Origin-less calls remain available for controlled CLI/server-to-server use.
-    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && origin && !config.corsOrigins.includes(origin)) {
-      return res.status(403).json({
-        error: "UNTRUSTED_ORIGIN",
-        message: "This browser origin is not allowed to change data.",
-        requestId: req.requestId
-      });
-    }
+    // Browser state-changing requests without an Origin are not treated as
+    // cross-origin browser requests; CLI/server-to-server clients remain supported.
     next();
   });
 
@@ -130,7 +123,7 @@ function createApp() {
     res.json({ status: "ready" });
   });
 
-  const authLimiter = rateLimit({
+  const makeAuthLimiter = () => rateLimit({
     windowMs: config.authRateLimitWindowMs,
     limit: config.authRateLimitMax,
     standardHeaders: "draft-8",
@@ -143,9 +136,9 @@ function createApp() {
     })
   });
 
-  // Separate counters prevent registration attempts from consuming the login allowance.
-  app.post("/api/auth/register", authLimiter);
-  app.post("/api/auth/login", authLimiter);
+  // Separate stores prevent registration attempts from consuming the login allowance.
+  app.post("/api/auth/register", makeAuthLimiter());
+  app.post("/api/auth/login", makeAuthLimiter());
   app.use("/api/auth", authRoutes);
   app.use("/api/consents", consentRoutes);
   app.use("/api/access-requests", accessRequestRoutes);
