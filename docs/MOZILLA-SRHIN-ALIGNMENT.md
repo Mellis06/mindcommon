@@ -134,7 +134,7 @@ The official call states:
 - USD 100,000 total: USD 75,000 stipend and USD 25,000 project budget.
 - 12 months, beginning June 1, 2027.
 - Host time-zone preference: Ibadan or Abuja, WAT (UTC+1); location preference: Nigeria.
-- Letter of Intent deadline: December 17, 2026, 11:59 PM Pacific (UTC-8) = December 18, 2026, 7:59 AM Nigeria time (WAT).
+- Letter of Intent deadline: December 17, 2026, 11:59 PM Pacific (UTC-8) = December 18, 2026, 8:59 AM Nigeria time (WAT).
 - Full-application invitation: February 16, 2027.
 - Full-application deadline: March 12, 2027.
 - Final applicants notified: April 30, 2027.
