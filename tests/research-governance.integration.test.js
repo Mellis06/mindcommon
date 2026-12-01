@@ -15,8 +15,11 @@ if (mongoTestUri) {
     throw new Error("MONGODB_TEST_URI must be a valid MongoDB connection URI.");
   }
 
-  if (!databaseName || !/test/i.test(databaseName)) {
-    throw new Error("MONGODB_TEST_URI must target a disposable database whose name contains 'test'.");
+  if (!databaseName || !/(?:^|[_-])test(?:$|[_-])/i.test(databaseName)) {
+    throw new Error("MONGODB_TEST_URI must target a disposable database with a separate test name, such as mindcommon_test.");
+  }
+  if (process.env.MONGODB_TEST_ALLOW_DROP !== "true") {
+    throw new Error("Set MONGODB_TEST_ALLOW_DROP=true to explicitly permit clearing the disposable integration-test database.");
   }
 }
 
@@ -219,6 +222,13 @@ test("research governance API revalidates consent, membership, review concurrenc
   const accessRequestId = accessSubmission.data.request.id;
   assert.ok(accessRequestId);
 
+  const reviewBody = {
+    status: "approved",
+    reviewNote: "Reviewed for the synthetic-only governance integration test.",
+    publicReviewSummary: "Approved only for the requested synthetic demonstration scope.",
+    decisionMethod: "deliberation"
+  };
+
   // A consent record is not counted once its holder leaves the community.
   await CommunityMembership.updateOne(
     { userId: participant.user._id, communityKey: COMMUNITY_KEY },
@@ -245,12 +255,6 @@ test("research governance API revalidates consent, membership, review concurrenc
   );
   assert.equal(withdrawalBeforeReview.response.status, 201, JSON.stringify(withdrawalBeforeReview.data));
 
-  const reviewBody = {
-    status: "approved",
-    reviewNote: "Reviewed for the synthetic-only governance integration test.",
-    publicReviewSummary: "Approved only for the requested synthetic demonstration scope.",
-    decisionMethod: "deliberation"
-  };
   const blockedReview = await apiRequest(
     baseUrl,
     "/api/research/access-requests/" + accessRequestId + "/review",

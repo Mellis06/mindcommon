@@ -24,6 +24,7 @@ jobs:
           --health-retries 10
     env:
       MONGODB_TEST_URI: mongodb://127.0.0.1:27017/mindcommon_test
+      MONGODB_TEST_ALLOW_DROP: "true"
     strategy:
       fail-fast: false
       matrix:
