@@ -122,9 +122,27 @@ Measures should be agreed with affected communities and must not create pressure
 - [x] Add Node.js 20/22 CI matrix, CodeQL workflow and Dependabot configuration.
 - [x] Add security policy, privacy inventory, security controls and production-readiness checklist.
 - [ ] Configure a shared rate-limit store before multi-instance deployment.
-- [ ] Complete MongoDB-backed integration and browser end-to-end tests.
+- [x] Add the initial MongoDB-backed research-governance integration suite for consent withdrawal, membership eligibility, concurrent access review, expiry, revocation and usage revalidation.
+- [ ] Complete remaining cross-feature MongoDB integration cases and browser end-to-end tests for member, applicant, reviewer and admin workflows.
 - [ ] Pin third-party GitHub Actions to verified commit SHAs and review repository security settings.
 - [ ] Add MFA and a separately verified privileged-account recovery process.
 - [ ] Complete independent penetration test, privacy assessment, safeguarding, legal and ethics reviews.
 - [ ] Define retention, deletion, backup expiry, incident response and disaster recovery with the responsible controller/community.
 - [ ] Do not introduce real mental-health data until every applicable release gate is evidenced and approved.
+
+
+## Stage 2g — Mozilla/SRHIN alignment and application-ready evidence
+
+- [x] Document the SRHIN host challenge, Mozilla assessment criteria, project boundaries and proposed 12-month delivery plan.
+- [x] Publish a product strategy that separates the governance plane from any future protected data plane.
+- [x] Publish a policy-enforcement design that makes clear the difference between recording an approval and enforcing it at the point of data use.
+- [ ] Consolidate and review the current stacked feature branches so the default repository branch presents the complete application rather than only the initial foundation.
+- [ ] Publish a stable API contract/OpenAPI specification and an operator/deployment guide.
+- [ ] Add browser end-to-end tests for participant, community, researcher, reviewer and administrator workflows.
+- [ ] Publish a synthetic-data demonstration and a short walkthrough showing consent, protocol review, access limits, withdrawal, revocation and audit evidence.
+- [ ] Review accessibility, low-bandwidth behaviour, shared-device risks and language requirements with intended users.
+- [ ] Confirm the SRHIN problem scope, collaboration expectations and any proposed pilot boundaries directly with the host.
+- [ ] Co-design notices, consent, governance, representation, appeals, retention and benefit-sharing with affected communities.
+- [ ] Complete all applicable legal, privacy, ethics, safeguarding and independent security reviews before any real-data activity.
+
+The Fellowship implementation plan is provisional until reviewed with the host and affected communities. No real participant or mental-health data may be introduced just to improve a demonstration or application score.

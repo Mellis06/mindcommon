@@ -6,6 +6,19 @@ MINDCOMMON is an early-stage, open-source public-interest technology project exp
 
 > **Status: prototype / research and co-design stage.** This repository is not a clinical system, health-record platform, or production data service. Do not enter real personal, patient, or mental-health information. The application is restricted to synthetic/demo governance metadata.
 
+## Mozilla Embedded Fellowship direction (2027–2028)
+
+MINDCOMMON is being developed as an independent open-source public-interest project aligned with the Slum & Rural Health Initiative (SRHIN) host challenge in Mozilla Foundation's 2027–2028 Embedded Fellowship RFP. The challenge is to explore community-owned tools for mental-health data governance, consent, privacy and benefit-sharing.
+
+MINDCOMMON is the governance layer around mental-health data and AI use. It is not a clinical service, screening tool or replacement for a host programme. The current implementation is a synthetic-data governance prototype; it does not retrieve, export or process real participant records, and it does not yet enforce permissions inside an external data environment.
+
+The SRHIN relationship is a proposed Fellowship alignment, not a claim of endorsement, partnership or pilot approval. Any host integration and community activity must be agreed with SRHIN and the people affected.
+
+Read:
+- [Mozilla/SRHIN Fellowship alignment](docs/MOZILLA-SRHIN-ALIGNMENT.md)
+- [Product strategy](docs/PRODUCT-STRATEGY.md)
+- [Policy enforcement design](docs/POLICY-ENFORCEMENT-DESIGN.md)
+
 ## What is in the repository
 
 - A responsive browser workspace with sign-in and registration.
