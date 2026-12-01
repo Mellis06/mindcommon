@@ -43,7 +43,12 @@ const TEST_PASSWORD = "integration-test-password";
 async function apiRequest(baseUrl, path, options = {}) {
   const headers = { accept: "application/json" };
   if (options.body !== undefined) headers["content-type"] = "application/json";
-  if (options.cookie) headers.cookie = options.cookie;
+  headers.origin = "http://localhost:5500";
+  if (options.cookie) {
+    headers.cookie = options.cookie;
+    const csrfMatch = options.cookie.match(/(?:^|;\s*)mindcommon_csrf=([A-Za-z0-9_-]{43})(?:;|$)/);
+    if (csrfMatch) headers["x-csrf-token"] = csrfMatch[1];
+  }
 
   const response = await fetch(new URL(path, baseUrl), {
     method: options.method || "GET",
@@ -74,16 +79,23 @@ async function seedAccount(baseUrl, { name, email, role }) {
     status: "active"
   });
 
+  const csrfResponse = await apiRequest(baseUrl, "/api/auth/csrf");
+  assert.equal(csrfResponse.response.status, 200);
+  assert.match(csrfResponse.data.csrfToken || "", /^[A-Za-z0-9_-]{43}$/);
+  const csrfCookie = (csrfResponse.response.headers.get("set-cookie") || "").split(";")[0];
+  assert.match(csrfCookie, /^mindcommon_csrf=/);
+
   const login = await apiRequest(baseUrl, "/api/auth/login", {
     method: "POST",
+    cookie: csrfCookie,
     body: { email, password: TEST_PASSWORD }
   });
   assert.equal(login.response.status, 200, "seeded test account should sign in through the real API");
   const setCookie = login.response.headers.get("set-cookie");
   assert.ok(setCookie, "successful sign-in should issue a session cookie");
-  const cookie = setCookie.split(";")[0];
-  assert.match(cookie, /^mindcommon_session=/);
-  return { user, cookie };
+  const sessionCookie = setCookie.split(";")[0];
+  assert.match(sessionCookie, /^mindcommon_session=/);
+  return { user, cookie: sessionCookie + "; " + csrfCookie };
 }
 
 function consentBody(status) {

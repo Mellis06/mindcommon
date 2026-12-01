@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const CommunityMembership = require("../models/CommunityMembership");
 const GovernanceMeeting = require("../models/GovernanceMeeting");
 const GovernanceAttendance = require("../models/GovernanceAttendance");
@@ -111,7 +112,13 @@ function safeMeeting(meeting, counts, creatorName, currentUserId) {
 function tallyAttendance(records) {
   const counts = { total: records.length, present: 0, apology: 0, absent: 0, observer: 0 };
   for (const record of records) {
-    if (Object.prototype.hasOwnProperty.call(counts, record.status)) counts[record.status] += 1;
+    switch (record.status) {
+      case "present": counts.present += 1; break;
+      case "apology": counts.apology += 1; break;
+      case "absent": counts.absent += 1; break;
+      case "observer": counts.observer += 1; break;
+      default: break;
+    }
   }
   return counts;
 }
@@ -695,9 +702,10 @@ router.post("/resolutions/:id/actions", requireRole("reviewer", "admin"), valida
     const resolution = await GovernanceResolution.findById(req.params.id);
     if (!resolution) return res.status(404).json({ error: "RESOLUTION_NOT_FOUND", message: "Resolution not found." });
 
+    const ownerUserId = new mongoose.Types.ObjectId(req.validatedBody.ownerUserId);
     const membership = await CommunityMembership.findOne({
       communityKey: resolution.communityKey,
-      userId: req.validatedBody.ownerUserId,
+      userId: ownerUserId,
       status: "active"
     });
     if (!membership) {
@@ -712,7 +720,7 @@ router.post("/resolutions/:id/actions", requireRole("reviewer", "admin"), valida
       policyVersion: resolution.policyVersion,
       title: req.validatedBody.title,
       description: req.validatedBody.description,
-      ownerUserId: req.validatedBody.ownerUserId,
+      ownerUserId,
       dueAt: new Date(req.validatedBody.dueAt),
       status: "open",
       assignedBy: req.user._id,

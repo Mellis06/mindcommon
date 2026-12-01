@@ -552,3 +552,12 @@ The general API limiter excludes health probes. Responses intentionally disclose
 - \`TRUST_PROXY\`: exact trusted proxy hop count, not an arbitrary proxy trust setting.
 
 See [docs/SECURITY-CONTROLS.md](SECURITY-CONTROLS.md) and [docs/PRODUCTION-READINESS.md](PRODUCTION-READINESS.md). These controls do not certify the application as safe for real health data.
+
+## Browser CSRF protection
+
+- GET /api/auth/csrf — ensures a browser CSRF cookie exists and returns its token to the same-origin frontend.
+- Browser state-changing requests send the token in the X-CSRF-Token header. The API compares it with the CSRF cookie using a constant-time comparison.
+- Browser login and registration requests with an Origin header require the token. All cookie-authenticated state-changing requests require it even when Origin is absent.
+- GET, HEAD and OPTIONS are safe methods and do not require the header.
+- Origin-less bearer/server-to-server clients that do not use cookie authentication remain supported.
+- The browser session cookie remains HttpOnly; the CSRF cookie is readable by the browser client and scoped to /api.

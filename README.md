@@ -6,6 +6,23 @@ MINDCOMMON is an early-stage, open-source public-interest technology project exp
 
 > **Status: prototype / research and co-design stage.** This repository is not a clinical system, health-record platform, or production data service. Do not enter real personal, patient, or mental-health information. The application is restricted to synthetic/demo governance metadata.
 
+### Fail-closed synthetic policy decision engine
+
+A pure policy decision engine now evaluates a future synthetic data-plane request against requester membership, protocol and policy versions, purpose, resource, allowed operation, category scope, expiry, revocation and current participant consent. A separate in-memory synthetic aggregate adapter checks that decision before reading mock metadata and returns counts only. Neither component is wired to the live access-request API or any external dataset. See [policy enforcement design](docs/POLICY-ENFORCEMENT-DESIGN.md).
+
+## Mozilla Embedded Fellowship direction (2027–2028)
+
+MINDCOMMON is being developed as an independent open-source public-interest project aligned with the Slum & Rural Health Initiative (SRHIN) host challenge in Mozilla Foundation's 2027–2028 Embedded Fellowship RFP. The challenge is to explore community-owned tools for mental-health data governance, consent, privacy and benefit-sharing.
+
+MINDCOMMON is the governance layer around mental-health data and AI use. It is not a clinical service, screening tool or replacement for a host programme. The current implementation is a synthetic-data governance prototype; it does not retrieve, export or process real participant records, and it does not yet enforce permissions inside an external data environment.
+
+The SRHIN relationship is a proposed Fellowship alignment, not a claim of endorsement, partnership or pilot approval. Any host integration and community activity must be agreed with SRHIN and the people affected.
+
+Read:
+- [Mozilla/SRHIN Fellowship alignment](docs/MOZILLA-SRHIN-ALIGNMENT.md)
+- [Product strategy](docs/PRODUCT-STRATEGY.md)
+- [Policy enforcement design](docs/POLICY-ENFORCEMENT-DESIGN.md)
+
 ## What is in the repository
 
 - A responsive browser workspace with sign-in and registration.
@@ -50,7 +67,7 @@ The account must already exist. The helper refuses to run in \`NODE_ENV=producti
 
 ## Browser authentication
 
-The browser uses an HttpOnly session cookie with credentialed requests. The JWT is not exposed to browser JavaScript or placed in Web Storage. Browser mutation requests must originate from an origin listed in \`CORS_ORIGINS\`. For deployments on genuinely cross-site frontend/API domains, configure HTTPS, \`COOKIE_SECURE=true\`, \`COOKIE_SAME_SITE=none\`, and the exact frontend origin; review the deployment threat model before doing so.
+The browser uses an HttpOnly session cookie with credentialed requests. Browser mutations use a double-submit CSRF token obtained from GET /api/auth/csrf and sent as X-CSRF-Token. The JWT is not exposed to browser JavaScript or placed in Web Storage. Browser mutation requests must originate from an origin listed in \`CORS_ORIGINS\`. For deployments on genuinely cross-site frontend/API domains, configure HTTPS, \`COOKIE_SECURE=true\`, \`COOKIE_SAME_SITE=none\`, and the exact frontend origin; review the deployment threat model before doing so.
 
 ## Safety and data handling
 

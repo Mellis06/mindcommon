@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const GovernanceProposal = require("../models/GovernanceProposal");
 const GovernanceResponse = require("../models/GovernanceResponse");
 const { requireAuth, requirePasswordUpdated, requireRole } = require("../middleware/auth");
@@ -168,20 +169,21 @@ router.post("/proposals/:id/responses", validateBody(governanceResponseSchema), 
     // Atomically claim that the proposal is still open. If a moderator closes first,
     // this conditional update fails; if this update wins first, the response is ordered
     // before the closure in the proposal document's write history.
+    const proposalId = new mongoose.Types.ObjectId(req.params.id);
     const proposal = await GovernanceProposal.findOneAndUpdate(
-      { _id: req.params.id, status: "open" },
+      { _id: proposalId, status: "open" },
       { $inc: { feedbackRevision: 1 } },
       { new: true }
     ).select("_id status");
     if (!proposal) {
-      const exists = await GovernanceProposal.exists({ _id: req.params.id });
+      const exists = await GovernanceProposal.exists({ _id: proposalId });
       if (!exists) return res.status(404).json({ error: "PROPOSAL_NOT_FOUND", message: "The proposal was not found." });
       return res.status(409).json({ error: "PROPOSAL_CLOSED", message: "This discussion is closed and no longer accepts feedback." });
     }
 
     const response = await GovernanceResponse.findOneAndUpdate(
       { proposalId: proposal._id, userId: req.user._id },
-      { $set: req.validatedBody },
+      { $set: { stance: req.validatedBody.stance, comment: req.validatedBody.comment } },
       { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
     );
 

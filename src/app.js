@@ -17,6 +17,25 @@
     }
   };
 
+  let csrfToken = null;
+  const SAFE_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+  async function loadCsrfToken(forceRefresh) {
+    if (csrfToken && !forceRefresh) return csrfToken;
+    const response = await fetch(API_BASE + "/auth/csrf", {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+      headers: { Accept: "application/json" }
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload || typeof payload.csrfToken !== "string") {
+      throw new Error("Could not initialise browser request protection. Refresh the page and try again.");
+    }
+    csrfToken = payload.csrfToken;
+    return csrfToken;
+  }
+
   const state = {
     user: null,
     view: "overview",
@@ -85,9 +104,13 @@
 
   async function api(path, options) {
     const config = options || {};
+    const method = String(config.method || "GET").toUpperCase();
     const headers = Object.assign({ Accept: "application/json" }, config.headers || {});
+    if (!SAFE_HTTP_METHODS.has(method)) {
+      headers["X-CSRF-Token"] = await loadCsrfToken(false);
+    }
     const requestOptions = {
-      method: config.method || "GET",
+      method,
       credentials: "include",
       cache: "no-store",
       headers
@@ -2665,6 +2688,7 @@
     } catch (error) {
       // Clear the current browser view even if the API cannot be reached.
     }
+    csrfToken = null;
     state.user = null;
     state.consents = [];
     state.requests = [];
