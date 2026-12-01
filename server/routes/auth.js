@@ -10,7 +10,7 @@ const { CSRF_COOKIE_NAME } = require("../middleware/csrf");
 const router = express.Router();
 
 router.get("/csrf", (req, res) => {
-  res.json({ csrfToken: req.cookies?.[CSRF_COOKIE_NAME] || null });
+  res.json({ csrfToken: req.csrfToken || req.cookies?.[CSRF_COOKIE_NAME] || null });
 });
 
 function publicUser(user) {
