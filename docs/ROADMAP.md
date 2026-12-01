@@ -109,3 +109,22 @@ Measures should be agreed with affected communities and must not create pressure
 - [ ] Add browser end-to-end tests for member, protocol owner, reviewer and admin workflows.
 - [ ] Co-design protocol notices, consent language, community review rules, appeals, retention and benefit-sharing with affected communities.
 - [ ] Obtain appropriate external ethics, legal, data-protection, safeguarding and independent security reviews before any real-data proposal or pilot.
+
+
+## Stage 2f — Privacy, security and production readiness (v1.0)
+
+- [x] Add fail-fast validation for production JWT, CORS, cookie, proxy, MongoDB TLS and rate-limit settings.
+- [x] Add request IDs, no-store API responses, bounded JSON bodies and generic error responses.
+- [x] Add request/error logging that excludes IP addresses, query strings, credentials and request bodies.
+- [x] Add general API throttling and independent registration/login throttles.
+- [x] Add liveness/readiness probes and graceful shutdown.
+- [x] Harden MongoDB TLS, pool settings and connection timeouts.
+- [x] Add Node.js 20/22 CI matrix, CodeQL workflow and Dependabot configuration.
+- [x] Add security policy, privacy inventory, security controls and production-readiness checklist.
+- [ ] Configure a shared rate-limit store before multi-instance deployment.
+- [ ] Complete MongoDB-backed integration and browser end-to-end tests.
+- [ ] Pin third-party GitHub Actions to verified commit SHAs and review repository security settings.
+- [ ] Add MFA and a separately verified privileged-account recovery process.
+- [ ] Complete independent penetration test, privacy assessment, safeguarding, legal and ethics reviews.
+- [ ] Define retention, deletion, backup expiry, incident response and disaster recovery with the responsible controller/community.
+- [ ] Do not introduce real mental-health data until every applicable release gate is evidenced and approved.
