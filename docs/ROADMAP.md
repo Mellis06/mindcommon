@@ -105,7 +105,7 @@ Measures should be agreed with affected communities and must not create pressure
 - [x] Add applicant-declared synthetic-only usage events and community-facing summaries.
 - [x] Add community benefit-sharing commitments and owner-reported progress.
 - [x] Add community policy settings for research review, benefit sharing, ethics references and access duration.
-- [ ] Add database-backed integration tests for concurrency, withdrawal and expiry edge cases.
+- [x] Add initial MongoDB-backed API integration coverage for protocol approval, participant consent withdrawal, concurrent access review, access expiry, revocation and usage revalidation.
 - [ ] Add browser end-to-end tests for member, protocol owner, reviewer and admin workflows.
 - [ ] Co-design protocol notices, consent language, community review rules, appeals, retention and benefit-sharing with affected communities.
 - [ ] Obtain appropriate external ethics, legal, data-protection, safeguarding and independent security reviews before any real-data proposal or pilot.

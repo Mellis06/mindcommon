@@ -289,3 +289,7 @@ The backend exposes:
 For production, set \`NODE_ENV=production\`, use a TLS-enabled MongoDB URI, exact HTTPS values in \`CORS_ORIGINS\`, \`COOKIE_SECURE=true\`, and a hosting-provider secret manager. See [docs/SECURITY-CONTROLS.md](docs/SECURITY-CONTROLS.md), [docs/PRIVACY-REVIEW.md](docs/PRIVACY-REVIEW.md), and [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md).
 
 Security issues should be reported privately as described in [SECURITY.md](SECURITY.md). Do not include real participant data, credentials or tokens in issues or pull requests.
+
+### MongoDB-backed integration tests
+
+The research-governance API integration suite uses a separate disposable MongoDB database. Set `MONGODB_TEST_URI` to a database whose name contains `test` (for example, `mongodb://127.0.0.1:27017/mindcommon_test`) before running `npm test` or `npm run test:integration`. The suite clears that database before running, so **never point this variable at a shared, staging, production, or real-participant database**. When the variable is absent, the database-backed suite is skipped; GitHub Actions supplies an isolated MongoDB service automatically.
