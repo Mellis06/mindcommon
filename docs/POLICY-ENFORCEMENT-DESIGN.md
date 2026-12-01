@@ -106,3 +106,11 @@ The first implementation checks requester membership and identity, access approv
 It returns a structured allow/deny decision and reason code only. It does not fetch, release, export or compute over data. The unit fixture uses synthetic governance metadata and is not a connection to SRHIN or any real dataset.
 
 **Important integration gap:** the current access-request model does not yet persist all fields expected by this future enforcement contract, including a resource identifier, explicitly allowed operation types and the policy version actually used at access approval. The current API therefore does not call this engine, and existing approvals must not be treated as data-plane permissions. Those schema/API changes require separate design and migration review before the engine can be wired into an adapter.
+
+## Synthetic data adapter proof
+
+A first test-only adapter now exists in \`server/services/syntheticDataAdapter.js\`. It calls the policy decision engine before inspecting records, supports only \`aggregate-analysis\`, caps the synthetic fixture at 10,000 rows, accepts only the two allowlisted fields \`eventType\` and \`dataCategory\`, verifies that each category is within the approved synthetic scope, and returns aggregate counts rather than source records.
+
+The test suite checks that a withdrawn-consent decision stops before the adapter reads the dataset, that policy-approved but unimplemented operations remain denied, and that free text, unexpected fields and out-of-scope categories are rejected.
+
+This is an in-memory synthetic proof, not a database connector, not a production query service and not a real-data integration.

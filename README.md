@@ -8,7 +8,7 @@ MINDCOMMON is an early-stage, open-source public-interest technology project exp
 
 ### Fail-closed synthetic policy decision engine
 
-A pure policy decision engine now evaluates a future synthetic data-plane request against requester membership, protocol and policy versions, purpose, resource, allowed operation, category scope, expiry, revocation and current participant consent. It returns an allow/deny decision only; it does not retrieve or process data and is not yet wired to the access-request API. See [policy enforcement design](docs/POLICY-ENFORCEMENT-DESIGN.md).
+A pure policy decision engine now evaluates a future synthetic data-plane request against requester membership, protocol and policy versions, purpose, resource, allowed operation, category scope, expiry, revocation and current participant consent. A separate in-memory synthetic aggregate adapter checks that decision before reading mock metadata and returns counts only. Neither component is wired to the live access-request API or any external dataset. See [policy enforcement design](docs/POLICY-ENFORCEMENT-DESIGN.md).
 
 ## Mozilla Embedded Fellowship direction (2027–2028)
 
