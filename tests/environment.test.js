@@ -55,6 +55,12 @@ test("weak and placeholder JWT secrets are rejected", () => {
   assert.throws(() => validateEnvironment(env), /unique random secret/);
 });
 
+test("common copy-paste JWT placeholders are rejected", () => {
+  const env = productionEnv();
+  env.JWT_SECRET = "replace-this-with-a-unique-random-secret-of-at-least-32-characters";
+  assert.throws(() => validateEnvironment(env), /unique random secret/);
+});
+
 test("SameSite=None requires Secure cookies", () => {
   const env = productionEnv();
   env.COOKIE_SAME_SITE = "none";
