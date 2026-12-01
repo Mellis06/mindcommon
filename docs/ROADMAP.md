@@ -146,3 +146,11 @@ Measures should be agreed with affected communities and must not create pressure
 - [ ] Complete all applicable legal, privacy, ethics, safeguarding and independent security reviews before any real-data activity.
 
 The Fellowship implementation plan is provisional until reviewed with the host and affected communities. No real participant or mental-health data may be introduced just to improve a demonstration or application score.
+
+## Security regression follow-up
+
+- [x] Add a double-submit CSRF token for browser login, registration and cookie-authenticated state-changing requests.
+- [x] Add regression tests for absent, mismatched and valid CSRF proofs.
+- [x] Bound and validate bearer-token header parsing; avoid the overlapping whitespace regular expression.
+- [x] Replace request-body mass assignment with explicit MongoDB update fields and cast validated request identifiers to ObjectId.
+- [ ] Re-run CodeQL on the consolidated review pull request and confirm the eight previously reported findings are resolved or documented with evidence.

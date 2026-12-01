@@ -63,7 +63,7 @@ The account must already exist. The helper refuses to run in \`NODE_ENV=producti
 
 ## Browser authentication
 
-The browser uses an HttpOnly session cookie with credentialed requests. The JWT is not exposed to browser JavaScript or placed in Web Storage. Browser mutation requests must originate from an origin listed in \`CORS_ORIGINS\`. For deployments on genuinely cross-site frontend/API domains, configure HTTPS, \`COOKIE_SECURE=true\`, \`COOKIE_SAME_SITE=none\`, and the exact frontend origin; review the deployment threat model before doing so.
+The browser uses an HttpOnly session cookie with credentialed requests. Browser mutations use a double-submit CSRF token obtained from GET /api/auth/csrf and sent as X-CSRF-Token. The JWT is not exposed to browser JavaScript or placed in Web Storage. Browser mutation requests must originate from an origin listed in \`CORS_ORIGINS\`. For deployments on genuinely cross-site frontend/API domains, configure HTTPS, \`COOKIE_SECURE=true\`, \`COOKIE_SAME_SITE=none\`, and the exact frontend origin; review the deployment threat model before doing so.
 
 ## Safety and data handling
 

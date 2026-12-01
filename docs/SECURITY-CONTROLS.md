@@ -77,3 +77,11 @@ Health endpoints should be protected by network policy or an ingress allow-list 
 - Independent penetration testing, threat-model review and data protection impact assessment.
 - Browser end-to-end and MongoDB-backed integration tests.
 - Review and pin GitHub Actions to verified commit SHAs; review CI permissions and dependency alerts.
+
+## Browser CSRF protection
+
+Cookie-authenticated browser mutations use a double-submit CSRF token. The API issues a random mindcommon_csrf cookie and returns the corresponding value through GET /api/auth/csrf. The browser sends that value in X-CSRF-Token; the middleware validates the fixed-length token format and compares the two values in constant time.
+
+Browser-origin login and registration requests also require the token, preventing cross-site login submission. Cookie-authenticated mutations require it even when the request does not include Origin. Safe methods (GET, HEAD, OPTIONS) are excluded. Origin-less bearer/server clients without cookie authentication remain supported.
+
+The session cookie remains HttpOnly. The CSRF cookie is not an authentication credential; it is readable by the frontend and scoped to /api. Review SameSite, Secure, domain and frontend/API topology settings for the actual deployment.

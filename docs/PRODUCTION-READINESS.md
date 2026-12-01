@@ -76,3 +76,5 @@ A production deployment for synthetic demonstrations may be considered only afte
 A release manager should record the evidence, owner and approval date for every completed item. A checkbox without evidence is not a completed control.
 
 **No real mental-health or participant data should be introduced while any relevant privacy, ethics, security, safeguarding or community governance gate remains incomplete.**
+
+- [ ] Verify CSRF-token and Origin protection against the actual frontend/API deployment topology, including cross-site cookie settings where applicable.
