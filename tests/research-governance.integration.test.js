@@ -219,6 +219,24 @@ test("research governance API revalidates consent, membership, review concurrenc
   const accessRequestId = accessSubmission.data.request.id;
   assert.ok(accessRequestId);
 
+  // A consent record is not counted once its holder leaves the community.
+  await CommunityMembership.updateOne(
+    { userId: participant.user._id, communityKey: COMMUNITY_KEY },
+    { $set: { status: "left" } }
+  );
+  const membershipBlockedReview = await apiRequest(
+    baseUrl,
+    "/api/research/access-requests/" + accessRequestId + "/review",
+    { method: "POST", cookie: reviewerOne.cookie, body: reviewBody }
+  );
+  assert.equal(membershipBlockedReview.response.status, 409);
+  assert.equal(membershipBlockedReview.data.error, "CONSENT_NO_LONGER_VALID");
+
+  await CommunityMembership.updateOne(
+    { userId: participant.user._id, communityKey: COMMUNITY_KEY },
+    { $set: { status: "active" } }
+  );
+
   // Withdrawal between submission and review must block approval.
   const withdrawalBeforeReview = await apiRequest(
     baseUrl,
