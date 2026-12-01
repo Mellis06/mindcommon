@@ -21,3 +21,12 @@ Thank you for considering a contribution. This project is at an early research a
 ## Pull requests
 
 Please explain the problem, the proposed change, relevant risks, how it was tested, and any assumptions requiring review. Prefer small, focused pull requests.
+
+
+## Security and privacy contributions
+
+- Never include real participant, patient, mental-health, or identifying information in tests, fixtures, screenshots, commits or issues.
+- Do not add secrets, tokens, database URIs, private keys or production dumps.
+- Report vulnerabilities privately using the process in [SECURITY.md](SECURITY.md); do not publish an exploitable issue before coordinating disclosure.
+- Add regression tests for authentication, authorisation, validation, privacy visibility and error handling when changing protected workflows.
+- Treat a passed CI workflow as code validation, not proof of production security or legal/ethics compliance.

@@ -53,3 +53,20 @@ The static demonstration has no identity verification, access control, server-si
 | Usage declaration misrepresents activity | False evidence of synthetic-only work | Explicit synthetic-only attestation; no data retrieval endpoint | Monitoring and independent inspection of future execution environments |
 
 The v0.9 module does not implement a data-processing engine or provide research data downloads. Controls in this table apply to workflow records only; they do not protect a separate data store until one is designed and independently assessed.
+
+
+## Security and deployment controls (v1.0)
+
+| Threat | Potential impact | v1.0 control | Remaining work |
+| --- | --- | --- | --- |
+| Weak or placeholder JWT secret | Session forgery | Startup rejects short and known placeholder secrets | Secret-manager integration, rotation and emergency revocation |
+| Untrusted browser origin | Cross-origin access or state change | Exact-origin CORS allow-list and API origin gate | Independent CSRF testing of actual production topology |
+| Brute-force login/registration | Account compromise or service abuse | Separate failed-authentication rate limiters | Shared rate-limit store for multiple instances; privileged MFA |
+| API request flood | Resource exhaustion | General API per-IP rate limit | WAF/CDN and distributed rate-limit store |
+| Sensitive response cached by intermediary/browser | Unintended exposure | API responses use no-store | Verify ingress/CDN does not override cache headers |
+| Internal error disclosure | Database, schema or implementation details leaked | Generic client errors and redacted server logs | Central protected log review and alerting |
+| Database traffic intercepted | Credential or record exposure | Production requires MongoDB TLS | Verify encryption at rest, network rules and key rotation |
+| Abrupt process termination | Incomplete request/database cleanup | SIGTERM/SIGINT graceful shutdown | Orchestrator testing and disaster-recovery exercise |
+| Misconfigured readiness checks | Traffic sent to unavailable service | Separate liveness and DB readiness probes | Deployment-specific ingress/orchestrator policy |
+
+The v1.0 controls are implementation baselines, not independent assurance. Multi-instance deployment, real data processing and privileged identity management remain blocked on the additional work documented in [PRODUCTION-READINESS.md](PRODUCTION-READINESS.md).

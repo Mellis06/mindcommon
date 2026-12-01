@@ -254,3 +254,38 @@ The versioned community policy now includes mandatory community review, benefit-
 Ethics positions are recorded as reported by the applicant. A reference supplied by an applicant is not independently verified by this software. A community protocol approval is not an ethics committee approval, regulatory permission, clinical approval, or endorsement of a real-world study. Benefit commitment progress, including a "reported delivered" status, is likewise a statement by the protocol owner and is not independently verified.
 
 See [docs/API.md](docs/API.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/DATA-GOVERNANCE.md](docs/DATA-GOVERNANCE.md) for details.
+
+
+## Privacy, security and production readiness (v1.0)
+
+MINDCOMMON v1.0 strengthens the application baseline with:
+- fail-fast environment validation, including production HTTPS origin, secure cookie, JWT secret and MongoDB TLS requirements;
+- request IDs, cache-control protections, redacted structured request/error logs and safer error responses;
+- an API-wide request limiter plus independent registration and login throttles;
+- liveness and readiness probes that do not expose connection details;
+- bounded MongoDB connection settings and TLS in production;
+- graceful shutdown;
+- Node.js 20 and 22 CI coverage, CodeQL analysis configuration and Dependabot updates;
+- a security policy, privacy inventory and production-readiness checklist.
+
+This is a **security-hardening development milestone, not a production certification**. The API does not expose participant health-record retrieval or export. Real mental-health data remains out of scope until the required community, ethics, privacy, legal, safeguarding and independent security gates are completed.
+
+### Runtime configuration
+
+Copy \`.env.example\` to \`.env\` and set a unique random \`JWT_SECRET\`. For local development:
+
+\`\`\`bash
+npm install
+npm run check
+npm test
+npm run dev
+\`\`\`
+
+The backend exposes:
+- \`GET /api/health/live\` — process liveness;
+- \`GET /api/health/ready\` — MongoDB readiness (returns HTTP 503 when the database is unavailable);
+- \`GET /api/health\` — compatibility health response.
+
+For production, set \`NODE_ENV=production\`, use a TLS-enabled MongoDB URI, exact HTTPS values in \`CORS_ORIGINS\`, \`COOKIE_SECURE=true\`, and a hosting-provider secret manager. See [docs/SECURITY-CONTROLS.md](docs/SECURITY-CONTROLS.md), [docs/PRIVACY-REVIEW.md](docs/PRIVACY-REVIEW.md), and [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md).
+
+Security issues should be reported privately as described in [SECURITY.md](SECURITY.md). Do not include real participant data, credentials or tokens in issues or pull requests.

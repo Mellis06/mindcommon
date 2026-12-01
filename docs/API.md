@@ -513,3 +513,42 @@ Community review is mandatory and cannot be disabled. Access duration may be con
 
 
 Consent eligibility counts include only other active members of the protocol community. The protocol applicant cannot grant participant consent for their own protocol; the applicant's record is excluded from the participant count. Participants who leave the community are not counted in later access checks.
+
+
+## Security hardening and health probes (v1.0)
+
+### Health endpoints
+
+- \`GET /api/health/live\` — process liveness; does not depend on MongoDB.
+- \`GET /api/health/ready\` — returns HTTP 200 only when the Mongoose connection is ready; otherwise returns HTTP 503 with a generic database-unavailable code and request ID.
+- \`GET /api/health\` — compatibility endpoint.
+
+The general API limiter excludes health probes. Responses intentionally disclose no MongoDB host, URI, credentials or connection diagnostics.
+
+### Request and error handling
+
+- Every API request receives a generated request ID in the \`X-Request-Id\` header and error responses.
+- API responses use \`Cache-Control: no-store\` and \`Pragma: no-cache\`.
+- JSON request bodies are limited to 100 KB.
+- Untrusted browser origins are rejected against the exact \`CORS_ORIGINS\` allow-list.
+- Error responses do not expose internal exception or database messages.
+- Structured HTTP logs contain request ID, method, route, status and duration only. They exclude IP address, query string, cookies, tokens and request bodies.
+
+### Rate limits
+
+- Registration and login have independent per-IP rate-limit stores; only unsuccessful requests count against their route-specific allowance.
+- Defaults: 50 failed attempts per route per 15 minutes in development, 10 in production.
+- A general API limiter defaults to 1,000 requests per minute in development and 300 in production.
+- Configure \`AUTH_RATE_LIMIT_MAX\`, \`AUTH_RATE_LIMIT_WINDOW_MS\`, \`API_RATE_LIMIT_MAX\`, and \`API_RATE_LIMIT_WINDOW_MS\`.
+- The included store is in-memory and per-process. A multi-instance deployment must configure a shared store before relying on throttling across instances.
+
+### Production configuration requirements
+
+- \`JWT_SECRET\`: unique random value of at least 32 characters; placeholder values are rejected.
+- \`NODE_ENV=production\`.
+- \`MONGODB_URI\`: TLS-enabled URI (\`mongodb+srv://\` or explicit \`tls=true\`).
+- \`CORS_ORIGINS\`: one or more exact HTTPS origins; wildcard and path values are rejected.
+- \`COOKIE_SECURE=true\`; SameSite None requires Secure.
+- \`TRUST_PROXY\`: exact trusted proxy hop count, not an arbitrary proxy trust setting.
+
+See [docs/SECURITY-CONTROLS.md](SECURITY-CONTROLS.md) and [docs/PRODUCTION-READINESS.md](PRODUCTION-READINESS.md). These controls do not certify the application as safe for real health data.

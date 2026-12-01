@@ -1,33 +1,63 @@
 require("dotenv").config();
 
+const mongoose = require("mongoose");
 const { connectDatabase } = require("./server/config/database");
+const { validateEnvironment } = require("./server/config/env");
 const { createApp } = require("./server/app");
 
 async function start() {
-  const app = createApp();
-  const port = Number(process.env.PORT || 4000);
-
+  const config = validateEnvironment();
   await connectDatabase();
 
-  const server = app.listen(port, () => {
-    process.stdout.write("MINDCOMMON API listening on port " + port + "\n");
+  const app = createApp();
+  const server = app.listen(config.port, () => {
+    process.stdout.write(JSON.stringify({
+      level: "info",
+      event: "http.server_started",
+      port: config.port,
+      environment: config.nodeEnv
+    }) + "\n");
   });
 
-  const shutdown = async (signal) => {
-    process.stdout.write(signal + " received; shutting down.\n");
+  let shuttingDown = false;
+  const shutdown = (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    process.stdout.write(JSON.stringify({
+      level: "info",
+      event: "http.server_shutdown_started",
+      signal
+    }) + "\n");
+
+    const forceClose = setTimeout(() => {
+      server.closeAllConnections?.();
+      process.exit(1);
+    }, 10000);
+    forceClose.unref();
+
     server.close(async () => {
-      const mongoose = require("mongoose");
-      await mongoose.disconnect();
-      process.exit(0);
+      clearTimeout(forceClose);
+      try {
+        await mongoose.disconnect();
+        process.exitCode = 0;
+      } catch {
+        process.exitCode = 1;
+      }
     });
+    server.closeIdleConnections?.();
   };
 
-  process.on("SIGTERM", () => shutdown("SIGTERM"));
-  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  process.once("SIGINT", () => shutdown("SIGINT"));
 }
 
 start().catch((error) => {
-  // Do not print environment variables or request payloads.
-  process.stderr.write("API startup failed: " + error.message + "\n");
+  // Do not emit connection strings, exception messages or environment values.
+  process.stderr.write(JSON.stringify({
+    level: "fatal",
+    event: "application.startup_failed",
+    errorType: String(error.name || "Error").slice(0, 80)
+  }) + "\n");
   process.exit(1);
 });
